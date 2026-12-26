@@ -210,7 +210,7 @@ var pi=null,ya=window.matchMedia('(display-mode: standalone)').matches||navigato
 window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();pi=e;$('it').textContent='Instálela para abrirla con su ícono, aun sin señal.';$('ib').hidden=false;$('ins').hidden=false});
 $('ib').onclick=function(){if(pi){pi.prompt();pi=null;$('ins').hidden=true}};window.addEventListener('appinstalled',function(){$('ins').hidden=true});
 if(!ya&&/iPhone|iPad/.test(navigator.userAgent)){$('it').innerHTML='<b>Instálela primero:</b> toque Compartir y luego «Agregar a pantalla de inicio». Después ábrala desde el ícono y escriba ahí su código.';$('ins').hidden=false}
-var VER='42';$('ver').textContent='Versión '+VER;
+var VER='43';$('ver').textContent='Versión '+VER;
 /* Cuando llega una versión nueva, la pantalla se renueva sola; si el líder está escribiendo o enviando, espera a la próxima apertura. Lo escrito queda guardado. */
 if(navigator.serviceWorker){var habia=!!navigator.serviceWorker.controller;navigator.serviceWorker.addEventListener('controllerchange',function(){if(habia&&!ab&&!ev&&$('pn').hidden){habia=false;location.reload()}});
   navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(function(r){document.addEventListener('visibilitychange',function(){if(!document.hidden)r.update().catch(function(){})})}).catch(function(){})}
