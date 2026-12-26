@@ -80,10 +80,14 @@ function recoge(){if(!SOLO)return Promise.resolve(false);return base(function(k)
 function dicho(d){$('av').textContent=d===X.dia?'Reporte enviado. Gracias.':'Se envió el reporte del '+ddmm(d)+'.';$('av').hidden=false}
 /* Aviso del teléfono mientras haya un reporte sin enviar. Se quita solo cuando sale. */
 var AV=!!(window.Notification&&navigator.serviceWorker);
-function campana(){var n=CO.filter(function(c){return !c.err}).length;try{if(navigator.setAppBadge)(n?navigator.setAppBadge(n):navigator.clearAppBadge()).catch(function(){})}catch(e){}
-  if(!AV||Notification.permission!=='granted')return;navigator.serviceWorker.ready.then(function(r){
-    if(n&&(mal||document.hidden))return r.showNotification(n===1?'Tiene 1 reporte sin enviar':'Tiene '+n+' reportes sin enviar',{body:'Cuando tenga señal, toque aquí para enviarlo.',tag:'pendiente',icon:'icono-192.png',lang:'es'});
-    if(!n)return r.getNotifications({tag:'pendiente'}).then(function(l){l.forEach(function(z){z.close()})})}).catch(function(){})}
+/* Va por turnos y siempre mira cuántos quedan en ese momento: un aviso que se demoró en salir no puede quedar puesto después de enviar. */
+var cp=Promise.resolve();function pend(){return CO.filter(function(c){return !c.err}).length}
+function quita(r){return Promise.all(['pendiente'].concat(document.hidden?[]:['enviado']).map(function(t){return r.getNotifications({tag:t}).then(function(l){l.forEach(function(z){z.close()})})}))}
+function campana(){try{var n=pend();if(navigator.setAppBadge)(n?navigator.setAppBadge(n):navigator.clearAppBadge()).catch(function(){})}catch(e){}
+  if(!AV||Notification.permission!=='granted')return;
+  cp=cp.then(function(){return navigator.serviceWorker.ready}).then(function(r){var n=pend();if(!n)return quita(r);if(!mal&&!document.hidden)return;
+    return r.showNotification(n===1?'Tiene 1 reporte sin enviar':'Tiene '+n+' reportes sin enviar',{body:'Cuando tenga señal, toque aquí para enviarlo.',tag:'pendiente',icon:LOGO,lang:'es'}).then(function(){if(!pend())return quita(r)})}).catch(function(){})}
+function limpia(){campana();setTimeout(function(){if(!pend())campana()},3000);setTimeout(function(){if(!pend())campana()},12000)}
 function ofrece(){$('avi').hidden=!(AV&&Notification.permission==='default')}
 $('ab').onclick=function(){Notification.requestPermission().then(function(){ofrece();campana()})};
 function turno(f){return SOLO?navigator.locks.request('rdc-envio',f):f()}
@@ -192,13 +196,13 @@ function sale(){clearTimeout(rl);if(ev||!TK||!hay())return;ev=true;boton();aviso
       if(r.pin)return llega(r);
       if(r.reintentar){sinRed='Hay muchos reportes entrando.';return otra()}
       if(r.error){c.err=r.error;guardaCola();muestra();if(!ab)window.scrollTo(0,0);return}
-      CO.splice(CO.indexOf(c),1);guardaCola();llega(r);if(X)dicho(c.dia);boton()})})
+      CO.splice(CO.indexOf(c),1);guardaCola();limpia();llega(r);if(X)dicho(c.dia);boton()})})
   }).then(function(){if(!rl2)sale();rl2=0},function(e){fin();sinRed=e&&e.message==='sin señal'?'Sin señal.':'La señal está lenta.';otra()})}
 var rl2=0,lento=false;
 function otra(){rl2=1;mal++;campana();if(!ab)muestra();else aviso();boton();clearTimeout(rl);rl=setTimeout(function(){rl2=0;sale()},Math.min(20,3*mal)*1000+Math.random()*2000)}
 /* Volvió la señal: lo que estuviera colgado se corta y se intenta de nuevo. Repetir no duplica: el libro reconoce el envío por su número. */
 window.addEventListener('online',function(){mal=0;clearTimeout(rl);if(ev&&ctl)ctl.abort();rl=setTimeout(function(){rl2=0;hay()?sale():pide()},300+Math.random()*2000)});
-document.addEventListener('visibilitychange',function(){if(document.hidden&&TK&&hay())campana();if(document.hidden||!TK)return;if(hay()){mal=0;rl2=0;sale()}else if(!ab)pide()});
+document.addEventListener('visibilitychange',function(){if(document.hidden&&TK&&hay())campana();if(document.hidden||!TK)return;if(hay()){mal=0;rl2=0;sale()}else{campana();if(!ab)pide()}});
 if(navigator.serviceWorker)navigator.serviceWorker.addEventListener('message',function(e){if(e.data==='hecho'&&!ev)recoge()});
 
 /* ---- Instalar ---- */
@@ -206,13 +210,13 @@ var pi=null,ya=window.matchMedia('(display-mode: standalone)').matches||navigato
 window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();pi=e;$('it').textContent='Instálela para abrirla con su ícono, aun sin señal.';$('ib').hidden=false;$('ins').hidden=false});
 $('ib').onclick=function(){if(pi){pi.prompt();pi=null;$('ins').hidden=true}};window.addEventListener('appinstalled',function(){$('ins').hidden=true});
 if(!ya&&/iPhone|iPad/.test(navigator.userAgent)){$('it').innerHTML='<b>Instálela primero:</b> toque Compartir y luego «Agregar a pantalla de inicio». Después ábrala desde el ícono y escriba ahí su código.';$('ins').hidden=false}
-var VER='40';$('ver').textContent='Versión '+VER;
+var VER='41';$('ver').textContent='Versión '+VER;
 /* Cuando llega una versión nueva, la pantalla se renueva sola; si el líder está escribiendo o enviando, espera a la próxima apertura. Lo escrito queda guardado. */
 if(navigator.serviceWorker){var habia=!!navigator.serviceWorker.controller;navigator.serviceWorker.addEventListener('controllerchange',function(){if(habia&&!ab&&!ev&&$('pn').hidden){habia=false;location.reload()}});
   navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(function(r){document.addEventListener('visibilitychange',function(){if(!document.hidden)r.update().catch(function(){})})}).catch(function(){})}
 if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(function(){});
 
 CO=lee('rdc-cola',[]);if(TK){RX=lee('rdc-x',null);if(RX)muestra()}
-if(TK&&hay()){espejo();sale()}else{if(TK)recoge();pide()}
+if(TK&&hay()){espejo();sale()}else{if(TK)recoge().then(limpia);pide()}
 })();
 </script></body></html>
