@@ -1,5 +1,5 @@
 /* Versión de la app. Al publicar un cambio se sube este número: así todos los celulares la renuevan. */
-const VERSION = '42';
+const VERSION = '43';
 const CAJA = 'cuadrillas-' + VERSION;
 const ARCHIVOS = ['./', 'index.html', 'config.js', 'manifest.webmanifest', 'icono-192.png', 'icono-512.png', 'icono-180.png', 'icono-borde.png'];
 self.addEventListener('install', e => e.waitUntil(caches.open(CAJA).then(c => c.addAll(ARCHIVOS.map(a => new Request(a, { cache: 'reload' })))).then(() => self.skipWaiting())));
@@ -83,8 +83,14 @@ async function avisaPendiente(suena) {
   await avisa(n === 1 ? 'Tiene 1 reporte sin enviar' : 'Tiene ' + n + ' reportes sin enviar', 'Cuando tenga señal, toque aquí para enviarlo.', 'pendiente', suena);
   if (!await faltan()) await quita('pendiente');   // se envió mientras salía el aviso
 }
-/* Si el líder borra el aviso y todavía hay un reporte sin enviar, vuelve a salir, sin sonido. */
-self.addEventListener('notificationclose', e => { if (e.notification.tag === 'pendiente') e.waitUntil(espera(1500).then(() => avisaPendiente(false))); });
+/* Si el líder borra el aviso y todavía hay un reporte sin enviar, vuelve a salir, sin sonido. Se pone de inmediato, con lo mismo que
+ * tenía, y después se comprueba: Android duerme al navegador apenas se borra el aviso y no da tiempo de consultar primero. */
+self.addEventListener('notificationclose', e => {
+  const n = e.notification;
+  if (n.tag !== 'pendiente') return;
+  e.waitUntil(self.registration.showNotification('Falta enviar su reporte', { body: 'No se ha enviado. Cuando tenga señal, toque aquí.', tag: 'pendiente', silent: true, icon: n.icon, lang: 'es' })
+    .then(faltan).then(k => k ? 0 : quita('pendiente')).catch(() => {}));
+});
 /* Uno a la vez con la app. Si la app quedó congelada por detrás con el turno, a los 10 segundos se envía igual: repetir no duplica. */
 function turno() {
   let entro = false;
