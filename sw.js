@@ -1,5 +1,5 @@
 /* Versión de la app. Al publicar un cambio se sube este número: así todos los celulares la renuevan. */
-const VERSION = '41';
+const VERSION = '42';
 const CAJA = 'cuadrillas-' + VERSION;
 const ARCHIVOS = ['./', 'index.html', 'config.js', 'manifest.webmanifest', 'icono-192.png', 'icono-512.png', 'icono-180.png', 'icono-borde.png'];
 self.addEventListener('install', e => e.waitUntil(caches.open(CAJA).then(c => c.addAll(ARCHIVOS.map(a => new Request(a, { cache: 'reload' })))).then(() => self.skipWaiting())));
@@ -31,14 +31,18 @@ function conTiempo(u, o, ms) {
   return fetch(u, o).then(r => r.text()).finally(() => clearTimeout(t));
 }
 const espera = ms => new Promise(r => setTimeout(r, ms));
-/* Envía el primero de la cola. Devuelve true si queda algo por enviar. */
+/* Envía el primero de la cola. Devuelve 'nada', 'bien', 'mal' (el libro lo rechazó) o 'codigo' (cambió el código). */
 async function uno() {
   const p = await base(k => k.get('cola'));
-  if (!p || !p.tok || !p.cola || !p.cola.length) return false;
+  if (!p || !p.tok || !p.cola || !p.cola.length) return 'nada';
   const c = p.cola[0];
   await conTiempo('config.js?p=' + Date.now(), { method: 'HEAD', cache: 'no-store' }, 7000);
   const r = JSON.parse(await conTiempo(p.url, { method: 'POST', body: JSON.stringify({ f: 'enviar', e: { tok: p.tok, dia: c.dia, uid: c.uid, acts: c.acts, otro: c.otro, datos: c.datos } }) }, 45000));
-  if (r.pin) return false;                       // código cambiado: lo resuelve el líder al abrir la app
+  if (r.pin) {   // código cambiado: lo resuelve el líder al abrir la app
+    await quita('pendiente');
+    await avisa('Su código cambió', 'Toque aquí y escriba el código nuevo para enviar el reporte.', 'rechazo', true);
+    return 'codigo';
+  }
   if (r.reintentar) throw new Error('ocupado');
   await base(k => {
     const g = k.get('cola');
@@ -46,15 +50,14 @@ async function uno() {
     const h = k.get('hecho');
     h.onsuccess = () => { const x = h.result || { res: {} }; x.res[c.uid] = r.error ? { err: r.error } : { ok: 1 }; if (!r.error) x.r = r; k.put(x, 'hecho'); };
   });
-  const q = await base(k => k.get('cola')), ven = (await ventanas()).some(w => w.visibilityState === 'visible');
-  if (r.error) { if (!ven) await avisa('El libro no recibió un reporte', 'Toque aquí para ver por qué.', 'pendiente', true); }
-  else if (!q.cola.length) {
+  if (r.error) await avisa('El libro no recibió un reporte', 'Toque aquí para ver por qué.', 'rechazo', true);
+  if (!await faltan()) {
     await quita('pendiente');
     if (self.navigator.clearAppBadge) self.navigator.clearAppBadge().catch(() => {});
-    if (!ven) await avisa('Reporte enviado', 'El libro ya lo recibió. No tiene que hacer nada más.', 'enviado', false);
+    if (!r.error && !(await ventanas()).some(w => w.visibilityState === 'visible')) await avisaEnviado();
   }
   (await self.clients.matchAll({ includeUncontrolled: true })).forEach(w => w.postMessage('hecho'));
-  return true;
+  return r.error ? 'mal' : 'bien';
 }
 const ventanas = () => self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(l => l.filter(w => w.url.split('?')[0].replace(/index\.html$/, '') === self.registration.scope));
 /* Avisos del teléfono (solo si el líder los activó). */
@@ -82,7 +85,27 @@ async function avisaPendiente(suena) {
 }
 /* Si el líder borra el aviso y todavía hay un reporte sin enviar, vuelve a salir, sin sonido. */
 self.addEventListener('notificationclose', e => { if (e.notification.tag === 'pendiente') e.waitUntil(espera(1500).then(() => avisaPendiente(false))); });
+/* Uno a la vez con la app. Si la app quedó congelada por detrás con el turno, a los 10 segundos se envía igual: repetir no duplica. */
+function turno() {
+  let entro = false;
+  return self.navigator.locks.request('rdc-envio', { signal: AbortSignal.timeout(10000) }, () => { entro = true; return uno(); })
+    .catch(e => { if (entro) throw e; return uno(); });
+}
+const avisaEnviado = () => avisa('Reporte enviado', 'El libro ya lo recibió. No tiene que hacer nada más.', 'enviado', true);
+/* Al tocar el pendiente se envía de una vez, sin abrir la app. El aviso no se quita hasta que el reporte salga. */
+async function toca() {
+  await avisa('Enviando el reporte…', 'Espere un momento.', 'pendiente', false);
+  let r = 'nada', fin = 'nada';
+  try {
+    while ((r = await turno()) === 'bien' || r === 'mal') fin = r;
+  } catch (e) { /* sin señal: sigue pendiente */ }
+  if (r === 'codigo') return;
+  const n = await faltan();
+  if (!n) { await quita('pendiente'); if (fin !== 'mal') await avisaEnviado(); return; }
+  await avisa(n === 1 ? 'Tiene 1 reporte sin enviar' : 'Tiene ' + n + ' reportes sin enviar', 'Todavía no hay buena señal. Cuando vuelva, toque aquí otra vez.', 'pendiente', false);
+}
 self.addEventListener('notificationclick', e => {
+  if (e.notification.tag === 'pendiente') { e.waitUntil(toca()); return; }
   e.notification.close();
   e.waitUntil(ventanas().then(l => l.length ? l[0].focus() : self.clients.openWindow('./')));
 });
@@ -90,7 +113,8 @@ async function envia() {
   const t0 = Date.now();
   for (let mal = 0; ;) {
     try {
-      if (!await self.navigator.locks.request('rdc-envio', uno)) return;
+      const r = await turno();
+      if (r === 'nada' || r === 'codigo') return;
       mal = 0;
     } catch (e) {
       if (++mal > 4 || Date.now() - t0 > 100000) { await avisaPendiente(true); throw e; }   // el celular lo vuelve a llamar después
