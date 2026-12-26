@@ -31,10 +31,11 @@ input,select,textarea{width:100%;min-height:52px;border:1px solid #9fb0bd;border
 .dos{display:grid;grid-template-columns:1fr 1fr;gap:12px}.la{display:block;font-size:15px;color:var(--mut);margin-top:10px}.la input,.la select{color:var(--ink);font-size:17px;margin-top:4px}
 .pn{max-width:560px;margin:auto;padding:4px 20px}.pn input{height:72px;text-align:center;font-size:30px;font-weight:700;letter-spacing:5px;font-variant-numeric:tabular-nums}
 .pe{border-bottom:1px solid var(--line);padding:14px 0 6px}.pe .h{display:flex;justify-content:space-between;align-items:center;font-weight:700}
-#red{margin:0;padding:10px 20px;background:var(--orS);color:#8f2f08;font-weight:600;font-size:16px}#ins{margin:18px 20px 0;padding:14px;border:1px solid var(--line);border-radius:8px}#ins p{font-size:16px}.in #red{display:none}
+#red{margin:0;padding:10px 20px;background:var(--orS);color:#8f2f08;font-weight:600;font-size:16px}#ins,#avi{margin:18px 20px 0;padding:14px;border:1px solid var(--line);border-radius:8px}#ins p,#avi p{font-size:16px}.in #red,.in #avi{display:none}
 </style></head><body>
 <header><img id="lg" alt="Tecnioriente Energy and Well Services S.A.S." width="60" height="60"><div><h1 id="cu">Reporte diario</h1><p id="fe" role="status">Cargando…</p></div></header>
 <p id="red" role="status" hidden></p><div id="ins" hidden><p id="it"></p><button class="b2" id="ib" hidden>Instalar en este celular</button></div>
+<div id="avi" hidden><p>Active los avisos: si un reporte queda sin enviar, el celular se lo recuerda.</p><button class="b2" id="ab">Activar avisos</button></div>
 <form id="pn" class="pn" hidden><label class="q" for="pin">Escriba su código</label><input id="pin" type="tel" inputmode="numeric" maxlength="11" autocomplete="off"><p class="ay">Son 8 números y se pide una sola vez en este celular. Si no lo tiene, pídaselo al planner.</p><p class="er" id="ep" role="alert"></p><button class="p az" id="bp" style="margin-top:18px">Entrar</button><p class="ay" id="cx" role="status" style="text-align:center;margin-top:14px"></p></form>
 <main id="m" hidden><div id="er2"></div><p class="av" id="av" role="status" hidden></p><div id="acts"></div>
 <details id="des"><summary id="ds"></summary><div id="acts2"></div></details>
@@ -68,7 +69,7 @@ function arma(){var x=JSON.parse(JSON.stringify(RX)),h=hoy();
   if(h>x.dia){x.acts.forEach(function(a){if(a.rep&&a.rep.est!=='Devuelto')a.v=Math.max(a.v,a.rep.p);a.rep=null;a.des=false});x.acts=x.acts.filter(function(a){return a.v<100});x.otros=[];x.fijo=false;x.dia=h;x.fecha=ddmm(h)+'/'+h.slice(0,4);x.datos.ti='Seco';x.datos.ll='0';x.datos.ob=x.datos.pd='';x.datos.eq.forEach(function(e){e.b=''})}
   CO.forEach(function(c){if(c.err)return;if(c.dia<x.dia){x.datos.pe=c.datos.pe;x.datos.hp=c.datos.hp}
     c.acts.forEach(function(q){x.acts.forEach(function(a){if(a.id!==q.id)return;if(c.dia===x.dia)a.rep={p:q.p,t:q.t,n:q.n,est:'Guardado'};else a.v=Math.max(a.v,q.p)})});if(c.otro&&c.dia===x.dia)x.otros.push({t:c.otro,est:'Guardado'})});return x}
-function guardaCola(){pon('rdc-cola',CO);espejo()}
+function guardaCola(){pon('rdc-cola',CO);espejo();campana()}
 /* Copia de lo pendiente para sw.js: así Android lo puede enviar con la app cerrada cuando vuelve la señal. Si el celular no lo permite, envía la app al abrirla. */
 var SOLO=!!(navigator.serviceWorker&&window.SyncManager&&window.indexedDB&&navigator.locks);
 function base(f){return new Promise(function(ok,no){var r=indexedDB.open('rdc',1);r.onupgradeneeded=function(){r.result.createObjectStore('k')};r.onerror=no;r.onsuccess=function(){var d=r.result,t=d.transaction('k','readwrite'),v=f(t.objectStore('k'));t.oncomplete=function(){d.close();ok(v&&v.result)};t.onerror=t.onabort=function(){d.close();no(t.error)}}})}
@@ -77,6 +78,14 @@ function espejo(){if(!SOLO)return Promise.resolve();var l=CO.filter(function(c){
 function recoge(){if(!SOLO)return Promise.resolve(false);return base(function(k){var g=k.get('hecho');k.delete('hecho');return g}).then(function(h){if(!h)return false;var n=0,d='';
   CO=CO.filter(function(c){var z=h.res[c.uid];if(!z)return true;if(z.err){c.err=z.err;return true}n++;d=c.dia;return false});guardaCola();if(h.r)llega(h.r);else muestra();if(n&&X)dicho(d);return n>0}).catch(function(){return false})}
 function dicho(d){$('av').textContent=d===X.dia?'Reporte enviado. Gracias.':'Se envió el reporte del '+ddmm(d)+'.';$('av').hidden=false}
+/* Aviso del teléfono mientras haya un reporte sin enviar. Se quita solo cuando sale. */
+var AV=!!(window.Notification&&navigator.serviceWorker);
+function campana(){var n=CO.filter(function(c){return !c.err}).length;try{if(navigator.setAppBadge)(n?navigator.setAppBadge(n):navigator.clearAppBadge()).catch(function(){})}catch(e){}
+  if(!AV||Notification.permission!=='granted')return;navigator.serviceWorker.ready.then(function(r){
+    if(n&&(mal||document.hidden))return r.showNotification(n===1?'Tiene 1 reporte sin enviar':'Tiene '+n+' reportes sin enviar',{body:'Cuando tenga señal, toque aquí para enviarlo.',tag:'pendiente',icon:'icono-192.png',lang:'es'});
+    if(!n)return r.getNotifications({tag:'pendiente'}).then(function(l){l.forEach(function(z){z.close()})})}).catch(function(){})}
+function ofrece(){$('avi').hidden=!(AV&&Notification.permission==='default')}
+$('ab').onclick=function(){Notification.requestPermission().then(function(){ofrece();campana()})};
 function turno(f){return SOLO?navigator.locks.request('rdc-envio',f):f()}
 function pidePin(x){if(ab)cierra();$('av').hidden=true;$('ml').textContent='';$('m').hidden=$('env').hidden=true;$('pn').hidden=false;X=null;document.body.className='in';$('cu').textContent='Reporte diario de cuadrilla';$('fe').textContent='';$('ep').textContent=x.error||'';$('pin').value='';$('bp').disabled=false;$('pin').focus();prueba()}
 $('pn').addEventListener('submit',function(e){e.preventDefault();var p=$('pin').value.replace(/\D/g,'');if(p.length!==8){$('ep').textContent='El código tiene 8 números.';return}
@@ -90,10 +99,10 @@ function muestra(){if(!RX)return;$('pn').hidden=true;var x=arma(),nuevo=!X||X.di
   if(ab&&nuevo){ab=null;$('v').hidden=true;$('v').innerHTML='';document.body.style.overflow=''}X=x;K='rdc-'+x.dia+'-'+x.cuadrilla;
   if(nuevo){D=lee(K,{});ed={}}
   if(!D._dia||x.fijo)D._dia=x.datos;
-  document.body.className='';$('cu').textContent=x.cuadrilla;$('m').hidden=$('env').hidden=false;if(!ab)pinta();aviso()}
+  document.body.className='';$('cu').textContent=x.cuadrilla;$('m').hidden=$('env').hidden=false;if(!ab)pinta();aviso();ofrece()}
 function pide(){if(!TK)return pidePin({});return api({f:'datos',t:TK}).then(function(r){if(r.error&&!r.pin)throw new Error('no responde');llega(r)}).catch(function(e){sinRed=e.message==='sin señal'?'Sin señal.':'El sistema no responde.';if(RX)muestra();else{$('fe').textContent='No se pudo abrir. Intentando de nuevo…'}clearTimeout(pr);pr=setTimeout(pide,30000)})}
 var pr=0;
-function aviso(){var n=CO.filter(function(c){return !c.err}).length,t=ev?(lento?'La señal está lenta y se sigue intentando.'+(SOLO?' Puede cerrar la app: se envía solo.':' No cierre la app.'):''):n?(n===1?'1 reporte guardado en el celular.':n+' reportes guardados en el celular.')+(sinRed?' '+sinRed:'')+(SOLO?' Se envía solo al volver la señal, aunque cierre la app.':' Al volver la señal, abra la app para que se envíe.'):sinRed?sinRed+' Puede llenar el reporte; queda guardado en el celular.':'';$('red').hidden=!t;$('red').textContent=t;
+function aviso(){var n=CO.filter(function(c){return !c.err}).length,t=ev?(lento?'La señal está lenta y se sigue intentando.'+' No cierre la app.':''):n?(n===1?'1 reporte guardado en el celular.':n+' reportes guardados en el celular.')+(sinRed?' '+sinRed:'')+' Cuando vuelva la señal, abra la app para enviarlo.':sinRed?sinRed+' Puede llenar el reporte; queda guardado en el celular.':'';$('red').hidden=!t;$('red').textContent=t;
   $('er2').innerHTML=CO.map(function(c,i){return c.err?'<div class="dv" style="margin:16px 20px 0"><b>No se pudo recibir el reporte del '+ddmm(c.dia)+'.</b><br>'+esc(c.err)+'<br>'+(X&&c.dia===X.dia?'<button class="b3" data-c="'+i+'" data-y="1">Corregir</button>':c.acts.map(function(a){return esc(nom(a.id))+': '+a.p+' %. '+esc(a.t)}).concat(c.otro?[esc(c.otro)]:[]).join('<br>')+'<br><button class="b3" data-c="'+i+'">Quitar este aviso</button>')+'</div>':''}).join('')}
 function nom(id){var a=RX.acts.filter(function(z){return z.id===id})[0];return a?corto(a):id}
 $('er2').addEventListener('click',function(e){var b=e.target.closest('button');if(!b)return;var c=CO[+b.dataset.c];CO.splice(+b.dataset.c,1);if(b.dataset.y)devuelve(c);guardaCola();muestra()});
@@ -186,10 +195,10 @@ function sale(){clearTimeout(rl);if(ev||!TK||!hay())return;ev=true;boton();aviso
       CO.splice(CO.indexOf(c),1);guardaCola();llega(r);if(X)dicho(c.dia);boton()})})
   }).then(function(){if(!rl2)sale();rl2=0},function(e){fin();sinRed=e&&e.message==='sin señal'?'Sin señal.':'La señal está lenta.';otra()})}
 var rl2=0,lento=false;
-function otra(){rl2=1;mal++;if(!ab)muestra();else aviso();boton();clearTimeout(rl);rl=setTimeout(function(){rl2=0;sale()},Math.min(20,3*mal)*1000+Math.random()*2000)}
+function otra(){rl2=1;mal++;campana();if(!ab)muestra();else aviso();boton();clearTimeout(rl);rl=setTimeout(function(){rl2=0;sale()},Math.min(20,3*mal)*1000+Math.random()*2000)}
 /* Volvió la señal: lo que estuviera colgado se corta y se intenta de nuevo. Repetir no duplica: el libro reconoce el envío por su número. */
 window.addEventListener('online',function(){mal=0;clearTimeout(rl);if(ev&&ctl)ctl.abort();rl=setTimeout(function(){rl2=0;hay()?sale():pide()},300+Math.random()*2000)});
-document.addEventListener('visibilitychange',function(){if(document.hidden||!TK)return;if(hay()){mal=0;rl2=0;sale()}else if(!ab)pide()});
+document.addEventListener('visibilitychange',function(){if(document.hidden&&TK&&hay())campana();if(document.hidden||!TK)return;if(hay()){mal=0;rl2=0;sale()}else if(!ab)pide()});
 if(navigator.serviceWorker)navigator.serviceWorker.addEventListener('message',function(e){if(e.data==='hecho'&&!ev)recoge()});
 
 /* ---- Instalar ---- */
@@ -197,7 +206,7 @@ var pi=null,ya=window.matchMedia('(display-mode: standalone)').matches||navigato
 window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();pi=e;$('it').textContent='Instálela para abrirla con su ícono, aun sin señal.';$('ib').hidden=false;$('ins').hidden=false});
 $('ib').onclick=function(){if(pi){pi.prompt();pi=null;$('ins').hidden=true}};window.addEventListener('appinstalled',function(){$('ins').hidden=true});
 if(!ya&&/iPhone|iPad/.test(navigator.userAgent)){$('it').innerHTML='<b>Instálela primero:</b> toque Compartir y luego «Agregar a pantalla de inicio». Después ábrala desde el ícono y escriba ahí su código.';$('ins').hidden=false}
-var VER='39';$('ver').textContent='Versión '+VER;
+var VER='40';$('ver').textContent='Versión '+VER;
 /* Cuando llega una versión nueva, la pantalla se renueva sola; si el líder está escribiendo o enviando, espera a la próxima apertura. Lo escrito queda guardado. */
 if(navigator.serviceWorker){var habia=!!navigator.serviceWorker.controller;navigator.serviceWorker.addEventListener('controllerchange',function(){if(habia&&!ab&&!ev&&$('pn').hidden){habia=false;location.reload()}});
   navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(function(r){document.addEventListener('visibilitychange',function(){if(!document.hidden)r.update().catch(function(){})})}).catch(function(){})}
