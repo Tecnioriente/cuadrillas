@@ -1,5 +1,5 @@
 /* Versión de la app. Al publicar un cambio se sube este número: así todos los celulares la renuevan. */
-const VERSION = '40';
+const VERSION = '41';
 const CAJA = 'cuadrillas-' + VERSION;
 const ARCHIVOS = ['./', 'index.html', 'config.js', 'manifest.webmanifest', 'icono-192.png', 'icono-512.png', 'icono-180.png', 'icono-borde.png'];
 self.addEventListener('install', e => e.waitUntil(caches.open(CAJA).then(c => c.addAll(ARCHIVOS.map(a => new Request(a, { cache: 'reload' })))).then(() => self.skipWaiting())));
@@ -49,7 +49,7 @@ async function uno() {
   const q = await base(k => k.get('cola')), ven = (await ventanas()).some(w => w.visibilityState === 'visible');
   if (r.error) { if (!ven) await avisa('El libro no recibió un reporte', 'Toque aquí para ver por qué.', 'pendiente', true); }
   else if (!q.cola.length) {
-    (await self.registration.getNotifications({ tag: 'pendiente' })).forEach(z => z.close());
+    await quita('pendiente');
     if (self.navigator.clearAppBadge) self.navigator.clearAppBadge().catch(() => {});
     if (!ven) await avisa('Reporte enviado', 'El libro ya lo recibió. No tiene que hacer nada más.', 'enviado', false);
   }
@@ -58,7 +58,30 @@ async function uno() {
 }
 const ventanas = () => self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(l => l.filter(w => w.url.split('?')[0].replace(/index\.html$/, '') === self.registration.scope));
 /* Avisos del teléfono (solo si el líder los activó). */
-function avisa(t, b, tag, suena) { return self.registration.showNotification(t, { body: b, tag: tag, renotify: suena, icon: 'icono-192.png', lang: 'es' }).catch(() => {}); }
+/* El ícono va incluido en el aviso: sin señal, el celular no lo podría descargar y el aviso saldría tarde. */
+let icono = null;
+async function traeIcono() {
+  if (icono) return icono;
+  const r = await caches.match('icono-192.png', { cacheName: CAJA });
+  if (!r) return undefined;
+  const b = new Uint8Array(await r.arrayBuffer());
+  let t = '';
+  for (let i = 0; i < b.length; i += 8192) t += String.fromCharCode.apply(null, b.subarray(i, i + 8192));
+  return icono = 'data:image/png;base64,' + btoa(t);
+}
+const faltan = async () => { const p = await base(k => k.get('cola')); return p && p.tok && p.cola ? p.cola.length : 0; };
+async function quita(tag) { (await self.registration.getNotifications({ tag })).forEach(z => z.close()); }
+async function avisa(t, b, tag, suena) {
+  try { await self.registration.showNotification(t, { body: b, tag: tag, renotify: suena, silent: !suena, icon: await traeIcono(), lang: 'es' }); } catch (e) { /* sin permiso */ }
+}
+async function avisaPendiente(suena) {
+  const n = await faltan();
+  if (!n) return;
+  await avisa(n === 1 ? 'Tiene 1 reporte sin enviar' : 'Tiene ' + n + ' reportes sin enviar', 'Cuando tenga señal, toque aquí para enviarlo.', 'pendiente', suena);
+  if (!await faltan()) await quita('pendiente');   // se envió mientras salía el aviso
+}
+/* Si el líder borra el aviso y todavía hay un reporte sin enviar, vuelve a salir, sin sonido. */
+self.addEventListener('notificationclose', e => { if (e.notification.tag === 'pendiente') e.waitUntil(espera(1500).then(() => avisaPendiente(false))); });
 self.addEventListener('notificationclick', e => {
   e.notification.close();
   e.waitUntil(ventanas().then(l => l.length ? l[0].focus() : self.clients.openWindow('./')));
@@ -70,7 +93,7 @@ async function envia() {
       if (!await self.navigator.locks.request('rdc-envio', uno)) return;
       mal = 0;
     } catch (e) {
-      if (++mal > 4 || Date.now() - t0 > 100000) { await avisa('Tiene un reporte sin enviar', 'Toque aquí para enviarlo.', 'pendiente', true); throw e; }   // el celular lo vuelve a llamar después
+      if (++mal > 4 || Date.now() - t0 > 100000) { await avisaPendiente(true); throw e; }   // el celular lo vuelve a llamar después
       await espera(4000 * mal);
     }
   }
