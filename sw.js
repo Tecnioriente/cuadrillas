@@ -1,5 +1,5 @@
 /* Versión de la app. Al publicar un cambio se sube este número: así todos los celulares la renuevan. */
-const VERSION = '44';
+const VERSION = '45';
 const CAJA = 'cuadrillas-' + VERSION;
 const ARCHIVOS = ['./', 'index.html', 'config.js', 'manifest.webmanifest', 'icono-192.png', 'icono-512.png', 'icono-180.png', 'icono-borde.png'];
 self.addEventListener('install', e => e.waitUntil(caches.open(CAJA).then(c => c.addAll(ARCHIVOS.map(a => new Request(a, { cache: 'reload' })))).then(() => self.skipWaiting())));
@@ -30,6 +30,8 @@ function conTiempo(u, o, ms) {
   o.signal = c.signal;
   return fetch(u, o).then(r => r.text()).finally(() => clearTimeout(t));
 }
+/* Registro de los avisos: qué pasó y a qué hora. Se ve en la app tocando el número de versión. No guarda datos del reporte. */
+const anota = t => base(k => { const g = k.get('registro'); g.onsuccess = () => { const l = g.result || []; l.push([Date.now(), t]); k.put(l.slice(-40), 'registro'); }; }).catch(() => {});
 const espera = ms => new Promise(r => setTimeout(r, ms));
 /* Envía el primero de la cola. Devuelve 'nada', 'bien', 'mal' (el libro lo rechazó) o 'codigo' (cambió el código). */
 async function uno() {
@@ -92,10 +94,15 @@ async function avisaPendiente(suena) {
 /* Si el líder borra el aviso y todavía hay un reporte sin enviar, vuelve a salir, sin sonido. Se pone de inmediato, con lo mismo que
  * tenía, y después se comprueba: Android duerme al navegador apenas se borra el aviso y no da tiempo de consultar primero. */
 self.addEventListener('notificationclose', e => {
-  const n = e.notification;
+  const n = e.notification, t = Date.now();
   if (!esPend(n)) return;
-  e.waitUntil(self.registration.showNotification('Falta enviar su reporte', { body: 'No se ha enviado. Cuando tenga señal, toque aquí.', tag: nuevoPend(), silent: true, icon: n.icon, lang: 'es' })
-    .then(faltan).then(k => k ? 0 : quita('pendiente')).catch(() => {}));
+  const pon = o => self.registration.showNotification('Falta enviar su reporte', Object.assign({ body: 'No se ha enviado. Cuando tenga señal, toque aquí.', tag: nuevoPend(), lang: 'es' }, o));
+  e.waitUntil(pon({ silent: true, icon: n.icon }).then(() => 'repuesto', x => pon({}).then(() => 'repuesto sin ícono (' + x.name + ')', y => 'NO se pudo reponer: ' + y.name + ' ' + y.message))
+    .then(async r => {
+      const vistos = (await self.registration.getNotifications()).filter(esPend).length;
+      await anota('El teléfono avisó que lo borraron (aviso ' + n.tag.slice(-4) + '). Resultado: ' + r + '. A la vista: ' + vistos + '. Tardó ' + (Date.now() - t) + ' ms');
+      if (!await faltan()) await quita('pendiente');
+    }).catch(() => {}));
 });
 /* Uno a la vez con la app. Si la app quedó congelada por detrás con el turno, a los 10 segundos se envía igual: repetir no duplica. */
 function turno() {
@@ -117,6 +124,7 @@ async function toca() {
   await avisa(n === 1 ? 'Tiene 1 reporte sin enviar' : 'Tiene ' + n + ' reportes sin enviar', 'Todavía no hay buena señal. Cuando vuelva, toque aquí otra vez.', nuevoPend(), false);
 }
 self.addEventListener('notificationclick', e => {
+  e.waitUntil(anota('Tocaron el aviso ' + e.notification.tag.slice(-4)));
   if (esPend(e.notification)) { e.waitUntil(toca()); return; }
   e.notification.close();
   e.waitUntil(ventanas().then(l => l.length ? l[0].focus() : self.clients.openWindow('./')));
@@ -134,4 +142,4 @@ async function envia() {
     }
   }
 }
-self.addEventListener('sync', e => { if (e.tag === 'enviar') e.waitUntil(envia()); });
+self.addEventListener('sync', e => { if (e.tag === 'enviar') e.waitUntil(anota('El teléfono pidió enviar (volvió la señal)').then(envia).then(() => anota('Envío automático terminado'), x => anota('Envío automático no pudo: ' + x.message).then(() => { throw x; }))); });
