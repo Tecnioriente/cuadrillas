@@ -86,7 +86,8 @@ function quita(r,menos){return r.getNotifications().then(function(l){l.forEach(f
 function campana(){try{var n=pend();if(navigator.setAppBadge)(n?navigator.setAppBadge(n):navigator.clearAppBadge()).catch(function(){})}catch(e){}
   if(!AV||Notification.permission!=='granted')return;
   cp=cp.then(function(){return navigator.serviceWorker.ready}).then(function(r){var n=pend(),g='pendiente-'+Date.now();if(!n)return quita(r);if(!mal&&!document.hidden)return;
-    return r.showNotification(n===1?'Tiene 1 reporte sin enviar':'Tiene '+n+' reportes sin enviar',{body:'Cuando tenga señal, toque aquí para enviarlo.',tag:g,silent:mal>1,icon:LOGO,lang:'es'}).then(function(){return quita(r,pend()?g:0)})}).catch(function(){})}
+    return r.showNotification(n===1?'Tiene 1 reporte sin enviar':'Tiene '+n+' reportes sin enviar',{body:'Cuando tenga señal, toque aquí para enviarlo.',tag:g,silent:mal>1,icon:LOGO,lang:'es'}).then(function(){anota('La app puso el aviso '+g.slice(-4)+(document.hidden?' (por detrás)':''));return quita(r,pend()?g:0)},function(e){anota('La app NO pudo poner el aviso: '+e.name+' '+e.message)})}).catch(function(){})}
+function anota(t){base(function(k){var g=k.get('registro');g.onsuccess=function(){var l=g.result||[];l.push([Date.now(),t]);k.put(l.slice(-40),'registro')}}).catch(function(){})}
 function limpia(){campana();setTimeout(function(){if(!pend())campana()},3000);setTimeout(function(){if(!pend())campana()},12000)}
 function ofrece(){$('avi').hidden=!(AV&&Notification.permission==='default')}
 $('ab').onclick=function(){Notification.requestPermission().then(function(){ofrece();campana()})};
@@ -210,7 +211,10 @@ var pi=null,ya=window.matchMedia('(display-mode: standalone)').matches||navigato
 window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();pi=e;$('it').textContent='Instálela para abrirla con su ícono, aun sin señal.';$('ib').hidden=false;$('ins').hidden=false});
 $('ib').onclick=function(){if(pi){pi.prompt();pi=null;$('ins').hidden=true}};window.addEventListener('appinstalled',function(){$('ins').hidden=true});
 if(!ya&&/iPhone|iPad/.test(navigator.userAgent)){$('it').innerHTML='<b>Instálela primero:</b> toque Compartir y luego «Agregar a pantalla de inicio». Después ábrala desde el ícono y escriba ahí su código.';$('ins').hidden=false}
-var VER='44';$('ver').textContent='Versión '+VER;
+var VER='45';$('ver').textContent='Versión '+VER;
+$('ver').onclick=function(){base(function(k){return k.get('registro')}).then(function(l){var d=$('reg');if(!d){d=document.createElement('pre');d.id='reg';d.style.cssText='white-space:pre-wrap;font-size:13px;line-height:1.5;margin:10px 20px 0;user-select:text';$('ver').after(d)}
+  d.textContent='Registro de avisos (lo último va arriba)\nPermiso: '+(window.Notification?Notification.permission:'no hay')+' · Envío automático: '+(SOLO?'sí':'no')+' · Pendientes: '+pend()+'\n\n'+((l||[]).slice().reverse().map(function(z){return new Date(z[0]).toLocaleTimeString('es-CO')+'  '+z[1]}).join('\n')||'Vacío.')}).catch(function(){})};
+document.addEventListener('visibilitychange',function(){if(pend())anota(document.hidden?'Salió de la app':'Volvió a la app')});
 /* Cuando llega una versión nueva, la pantalla se renueva sola; si el líder está escribiendo o enviando, espera a la próxima apertura. Lo escrito queda guardado. */
 if(navigator.serviceWorker){var habia=!!navigator.serviceWorker.controller;navigator.serviceWorker.addEventListener('controllerchange',function(){if(habia&&!ab&&!ev&&$('pn').hidden){habia=false;location.reload()}});
   navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(function(r){document.addEventListener('visibilitychange',function(){if(!document.hidden)r.update().catch(function(){})})}).catch(function(){})}
