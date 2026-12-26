@@ -38,7 +38,7 @@ input,select,textarea{width:100%;min-height:52px;border:1px solid #9fb0bd;border
 <form id="pn" class="pn" hidden><label class="q" for="pin">Escriba su código</label><input id="pin" type="tel" inputmode="numeric" maxlength="11" autocomplete="off"><p class="ay">Son 8 números y se pide una sola vez en este celular. Si no lo tiene, pídaselo al planner.</p><p class="er" id="ep" role="alert"></p><button class="p az" id="bp" style="margin-top:18px">Entrar</button><p class="ay" id="cx" role="status" style="text-align:center;margin-top:14px"></p></form>
 <main id="m" hidden><div id="er2"></div><p class="av" id="av" role="status" hidden></p><div id="acts"></div>
 <details id="des"><summary id="ds"></summary><div id="acts2"></div></details>
-<h2>Datos del día</h2><div id="dd"></div><p style="padding:22px 20px 0"><button class="b3" style="color:var(--mut)" id="sal">¿No es su cuadrilla? Entrar con otro código</button></p></main>
+<h2>Datos del día</h2><div id="dd"></div><p style="padding:22px 20px 0"><button class="b3" style="color:var(--mut)" id="sal">¿No es su cuadrilla? Entrar con otro código</button><p id="ver" style="text-align:center;font-size:14px;color:var(--mut,#5b6b78);margin:14px 0 0"></p></p></main>
 <div id="env" hidden><button class="p" id="enviar">Enviar reporte</button><p id="ml" role="status"></p></div>
 <div class="v" id="v" role="dialog" aria-modal="true" hidden></div>
 <datalist id="cargos"><option>Obrero</option><option>Ayudante</option><option>Tubero</option><option>Soldador</option><option>Electricista</option><option>Instrumentista</option><option>Pintor</option><option>Operador</option><option>Conductor</option><option>Supervisor</option><option>HSE</option></datalist>
@@ -58,17 +58,29 @@ var dr=function(id){return D[id]=D[id]||{p:'',t:'',n:NOV[0]}},act=function(id){r
 $('lg').src=LOGO;
 var lee=function(k,v){try{var x=JSON.parse(localStorage.getItem(k));return x==null?v:x}catch(e){return v}},pon=function(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
 /* Servidor: el mismo script del libro. Sin red o con una respuesta rara, falla con un mensaje y se vuelve a intentar. */
-function api(q){var c=new AbortController(),t=setTimeout(function(){c.abort()},60000);return fetch(window.SERVIDOR,{method:'POST',body:JSON.stringify(q),signal:c.signal}).then(function(r){return r.text()},function(){return fetch(window.SERVIDOR,{mode:'no-cors',cache:'no-store'}).then(function(){throw new Error('no responde')},function(){throw new Error('sin señal')})}).then(function(x){clearTimeout(t);try{return JSON.parse(x)}catch(e){throw new Error('no responde')}},function(e){clearTimeout(t);throw e})}
+function conTiempo(u,o,ms){var c=new AbortController(),t=setTimeout(function(){c.abort()},ms);o.signal=c.signal;ctl=c;return fetch(u,o).then(function(r){return r.text()}).then(function(x){clearTimeout(t);return x},function(e){clearTimeout(t);throw e})}
+/* Primero una consulta mínima con poco tiempo: si no hay internet de verdad se sabe en segundos y no se queda colgado. */
+var ctl=null;function hayRed(){return conTiempo('config.js?p='+Date.now(),{method:'HEAD',cache:'no-store'},7000).catch(function(){throw new Error('sin señal')})}
+function api(q){return hayRed().then(function(){return conTiempo(window.SERVIDOR,{method:'POST',body:JSON.stringify(q)},45000).catch(function(){throw new Error('no responde')})}).then(function(x){try{return JSON.parse(x)}catch(e){throw new Error('no responde')}})}
 var dos=function(n){return('0'+n).slice(-2)},hoy=function(){var d=new Date();return d.getFullYear()+'-'+dos(d.getMonth()+1)+'-'+dos(d.getDate())},ddmm=function(d){return d.slice(8)+'/'+d.slice(5,7)};
 /* Lo último que dijo el libro (RX) + lo que está guardado en el celular (CO). Si es otro día, se pasa la hoja. */
 function arma(){var x=JSON.parse(JSON.stringify(RX)),h=hoy();
   if(h>x.dia){x.acts.forEach(function(a){if(a.rep&&a.rep.est!=='Devuelto')a.v=Math.max(a.v,a.rep.p);a.rep=null;a.des=false});x.acts=x.acts.filter(function(a){return a.v<100});x.otros=[];x.fijo=false;x.dia=h;x.fecha=ddmm(h)+'/'+h.slice(0,4);x.datos.ti='Seco';x.datos.ll='0';x.datos.ob=x.datos.pd='';x.datos.eq.forEach(function(e){e.b=''})}
   CO.forEach(function(c){if(c.err)return;if(c.dia<x.dia){x.datos.pe=c.datos.pe;x.datos.hp=c.datos.hp}
     c.acts.forEach(function(q){x.acts.forEach(function(a){if(a.id!==q.id)return;if(c.dia===x.dia)a.rep={p:q.p,t:q.t,n:q.n,est:'Guardado'};else a.v=Math.max(a.v,q.p)})});if(c.otro&&c.dia===x.dia)x.otros.push({t:c.otro,est:'Guardado'})});return x}
-function guardaCola(){pon('rdc-cola',CO)}
+function guardaCola(){pon('rdc-cola',CO);espejo()}
+/* Copia de lo pendiente para sw.js: así Android lo puede enviar con la app cerrada cuando vuelve la señal. Si el celular no lo permite, envía la app al abrirla. */
+var SOLO=!!(navigator.serviceWorker&&window.SyncManager&&window.indexedDB&&navigator.locks);
+function base(f){return new Promise(function(ok,no){var r=indexedDB.open('rdc',1);r.onupgradeneeded=function(){r.result.createObjectStore('k')};r.onerror=no;r.onsuccess=function(){var d=r.result,t=d.transaction('k','readwrite'),v=f(t.objectStore('k'));t.oncomplete=function(){d.close();ok(v&&v.result)};t.onerror=t.onabort=function(){d.close();no(t.error)}}})}
+function espejo(){if(!SOLO)return Promise.resolve();var l=CO.filter(function(c){return !c.err});return base(function(k){k.put({tok:TK,url:window.SERVIDOR,cola:l},'cola')}).then(function(){return l.length?navigator.serviceWorker.ready.then(function(r){return r.sync.register('enviar')}):0}).catch(function(){})}
+/* Recoge lo que se envió con la app cerrada. */
+function recoge(){if(!SOLO)return Promise.resolve(false);return base(function(k){var g=k.get('hecho');k.delete('hecho');return g}).then(function(h){if(!h)return false;var n=0,d='';
+  CO=CO.filter(function(c){var z=h.res[c.uid];if(!z)return true;if(z.err){c.err=z.err;return true}n++;d=c.dia;return false});guardaCola();if(h.r)llega(h.r);else muestra();if(n&&X)dicho(d);return n>0}).catch(function(){return false})}
+function dicho(d){$('av').textContent=d===X.dia?'Reporte enviado. Gracias.':'Se envió el reporte del '+ddmm(d)+'.';$('av').hidden=false}
+function turno(f){return SOLO?navigator.locks.request('rdc-envio',f):f()}
 function pidePin(x){if(ab)cierra();$('av').hidden=true;$('ml').textContent='';$('m').hidden=$('env').hidden=true;$('pn').hidden=false;X=null;document.body.className='in';$('cu').textContent='Reporte diario de cuadrilla';$('fe').textContent='';$('ep').textContent=x.error||'';$('pin').value='';$('bp').disabled=false;$('pin').focus();prueba()}
 $('pn').addEventListener('submit',function(e){e.preventDefault();var p=$('pin').value.replace(/\D/g,'');if(p.length!==8){$('ep').textContent='El código tiene 8 números.';return}
-  $('bp').disabled=true;$('ep').textContent='Revisando…';api({f:'entrar',c:p}).then(function(r){$('bp').disabled=false;if(r.tok){TK=r.tok;try{localStorage.setItem('rdc-t',TK)}catch(e){}}if(r.error&&!r.pin){$('ep').textContent=r.error;return}try{llega(r)}catch(z){$('ep').textContent='Falla de la app: '+z.message}},function(e){$('bp').disabled=false;$('ep').textContent=e.message==='sin señal'?'Sin conexión. La primera vez necesita señal para entrar.':NR})});
+  $('bp').disabled=true;$('ep').textContent='Entrando… puede tardar unos segundos.';api({f:'entrar',c:p}).then(function(r){$('bp').disabled=false;if(r.tok){TK=r.tok;try{localStorage.setItem('rdc-t',TK)}catch(e){}}if(r.error&&!r.pin){$('ep').textContent=r.error;return}try{llega(r)}catch(z){$('ep').textContent='Falla de la app: '+z.message}},function(e){$('bp').disabled=false;$('ep').textContent=e.message==='sin señal'?'Sin conexión. La primera vez necesita señal para entrar.':NR})});
 var NR='Hay internet, pero el libro no responde. Avísele al planner.';
 function prueba(){$('cx').textContent='Revisando la conexión…';api({f:'datos',t:''}).then(function(r){$('cx').textContent=r&&r.pin?'Conectado con el libro.':'';if(!r||!r.pin)$('ep').textContent=NR},function(e){$('cx').textContent='';if(!$('ep').textContent)$('ep').textContent=e.message==='sin señal'?'Sin conexión. La primera vez necesita señal para entrar.':NR})}
 function llega(x){
@@ -81,7 +93,7 @@ function muestra(){if(!RX)return;$('pn').hidden=true;var x=arma(),nuevo=!X||X.di
   document.body.className='';$('cu').textContent=x.cuadrilla;$('m').hidden=$('env').hidden=false;if(!ab)pinta();aviso()}
 function pide(){if(!TK)return pidePin({});return api({f:'datos',t:TK}).then(function(r){if(r.error&&!r.pin)throw new Error('no responde');llega(r)}).catch(function(e){sinRed=e.message==='sin señal'?'Sin señal.':'El sistema no responde.';if(RX)muestra();else{$('fe').textContent='No se pudo abrir. Intentando de nuevo…'}clearTimeout(pr);pr=setTimeout(pide,30000)})}
 var pr=0;
-function aviso(){var n=CO.filter(function(c){return !c.err}).length,t=ev?'':n?(n===1?'1 reporte guardado en el celular.':n+' reportes guardados en el celular.')+(sinRed?' '+sinRed:'')+' Se enviará solo cuando se pueda.':sinRed?sinRed+' Puede llenar el reporte; queda guardado en el celular.':'';$('red').hidden=!t;$('red').textContent=t;
+function aviso(){var n=CO.filter(function(c){return !c.err}).length,t=ev?(lento?'La señal está lenta y se sigue intentando.'+(SOLO?' Puede cerrar la app: se envía solo.':' No cierre la app.'):''):n?(n===1?'1 reporte guardado en el celular.':n+' reportes guardados en el celular.')+(sinRed?' '+sinRed:'')+(SOLO?' Se envía solo al volver la señal, aunque cierre la app.':' Al volver la señal, abra la app para que se envíe.'):sinRed?sinRed+' Puede llenar el reporte; queda guardado en el celular.':'';$('red').hidden=!t;$('red').textContent=t;
   $('er2').innerHTML=CO.map(function(c,i){return c.err?'<div class="dv" style="margin:16px 20px 0"><b>No se pudo recibir el reporte del '+ddmm(c.dia)+'.</b><br>'+esc(c.err)+'<br>'+(X&&c.dia===X.dia?'<button class="b3" data-c="'+i+'" data-y="1">Corregir</button>':c.acts.map(function(a){return esc(nom(a.id))+': '+a.p+' %. '+esc(a.t)}).concat(c.otro?[esc(c.otro)]:[]).join('<br>')+'<br><button class="b3" data-c="'+i+'">Quitar este aviso</button>')+'</div>':''}).join('')}
 function nom(id){var a=RX.acts.filter(function(z){return z.id===id})[0];return a?corto(a):id}
 $('er2').addEventListener('click',function(e){var b=e.target.closest('button');if(!b)return;var c=CO[+b.dataset.c];CO.splice(+b.dataset.c,1);if(b.dataset.y)devuelve(c);guardaCola();muestra()});
@@ -161,29 +173,37 @@ $('enviar').onclick=function(){var L=listas(),x=D._dia,i;$('av').hidden=true;$('
   for(i=0;i<L.length;i++)if(malo(L[i]))return abre(L[i].id,malo(L[i]));
   if(malPe())return abre('pe',malPe());
   if(!x.hp&&!X.fijo)return abre('cl','Falta la hora de apertura del permiso.');
-  CO.push({dia:X.dia,uid:Date.now().toString(36)+Math.random().toString(36).slice(2,10),acts:L.map(function(a){var d=dr(a.id);return{id:a.id,p:+d.p,t:d.t.trim(),n:d.n}}),otro:(D._otro||'').trim(),datos:JSON.parse(JSON.stringify(x))});
+  rl2=0;mal=0;CO.push({dia:X.dia,uid:Date.now().toString(36)+Math.random().toString(36).slice(2,10),acts:L.map(function(a){var d=dr(a.id);return{id:a.id,p:+d.p,t:d.t.trim(),n:d.n}}),otro:(D._otro||'').trim(),datos:JSON.parse(JSON.stringify(x))});
   L.forEach(function(a){delete D[a.id];delete ed[a.id]});D._otro='';guardaCola();guarda();muestra();window.scrollTo(0,0);sale(true)};
-var rl=0;function sale(ya){clearTimeout(rl);if(ev||!TK)return;var c=CO.filter(function(z){return !z.err})[0];if(!c)return;
-  ev=true;boton();aviso();
-  api({f:'enviar',e:{tok:TK,dia:c.dia,uid:c.uid,acts:c.acts,otro:c.otro,datos:c.datos}}).then(function(r){ev=false;
-    if(r.pin)return llega(r);
-    if(r.reintentar){sinRed='Hay muchos reportes entrando.';return otra()}
-    if(r.error){c.err=r.error;guardaCola();muestra();if(!ab)window.scrollTo(0,0);return sale()}
-    CO.splice(CO.indexOf(c),1);guardaCola();llega(r);$('av').textContent=X&&c.dia===X.dia?'Reporte enviado. Gracias.':'Se envió el reporte del '+ddmm(c.dia)+'.';$('av').hidden=false;sale()
-  }).catch(function(e){ev=false;sinRed=e.message==='sin señal'?'Sin señal.':'El sistema no responde.';otra()})}
-function otra(){mal++;if(!ab)muestra();else aviso();boton();rl=setTimeout(sale,Math.min(30,3*mal)*1000+Math.random()*4000)}
-window.addEventListener('online',function(){mal=0;clearTimeout(rl);rl=setTimeout(function(){CO.some(function(c){return !c.err})?sale():pide()},300+Math.random()*3000)});
-document.addEventListener('visibilitychange',function(){if(document.hidden||!TK)return;if(CO.some(function(c){return !c.err}))sale();else if(!ab)pide()});
+var rl=0,le=0;function hay(){return CO.some(function(c){return !c.err})}
+function sale(){clearTimeout(rl);if(ev||!TK||!hay())return;ev=true;boton();aviso();clearTimeout(le);le=setTimeout(function(){if(ev){lento=true;aviso()}},8000);
+  var fin=function(){ev=false;lento=false;clearTimeout(le)};
+  turno(function(){return recoge().then(function(){var c=CO.filter(function(z){return !z.err})[0];if(!c||!TK){fin();if(RX)muestra();if(TK&&!ab)pide();return}
+    return api({f:'enviar',e:{tok:TK,dia:c.dia,uid:c.uid,acts:c.acts,otro:c.otro,datos:c.datos}}).then(function(r){fin();
+      if(r.pin)return llega(r);
+      if(r.reintentar){sinRed='Hay muchos reportes entrando.';return otra()}
+      if(r.error){c.err=r.error;guardaCola();muestra();if(!ab)window.scrollTo(0,0);return}
+      CO.splice(CO.indexOf(c),1);guardaCola();llega(r);if(X)dicho(c.dia);boton()})})
+  }).then(function(){if(!rl2)sale();rl2=0},function(e){fin();sinRed=e&&e.message==='sin señal'?'Sin señal.':'La señal está lenta.';otra()})}
+var rl2=0,lento=false;
+function otra(){rl2=1;mal++;if(!ab)muestra();else aviso();boton();clearTimeout(rl);rl=setTimeout(function(){rl2=0;sale()},Math.min(20,3*mal)*1000+Math.random()*2000)}
+/* Volvió la señal: lo que estuviera colgado se corta y se intenta de nuevo. Repetir no duplica: el libro reconoce el envío por su número. */
+window.addEventListener('online',function(){mal=0;clearTimeout(rl);if(ev&&ctl)ctl.abort();rl=setTimeout(function(){rl2=0;hay()?sale():pide()},300+Math.random()*2000)});
+document.addEventListener('visibilitychange',function(){if(document.hidden||!TK)return;if(hay()){mal=0;rl2=0;sale()}else if(!ab)pide()});
+if(navigator.serviceWorker)navigator.serviceWorker.addEventListener('message',function(e){if(e.data==='hecho'&&!ev)recoge()});
 
 /* ---- Instalar ---- */
 var pi=null,ya=window.matchMedia('(display-mode: standalone)').matches||navigator.standalone;
 window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();pi=e;$('it').textContent='Instálela para abrirla con su ícono, aun sin señal.';$('ib').hidden=false;$('ins').hidden=false});
 $('ib').onclick=function(){if(pi){pi.prompt();pi=null;$('ins').hidden=true}};window.addEventListener('appinstalled',function(){$('ins').hidden=true});
 if(!ya&&/iPhone|iPad/.test(navigator.userAgent)){$('it').innerHTML='<b>Instálela primero:</b> toque Compartir y luego «Agregar a pantalla de inicio». Después ábrala desde el ícono y escriba ahí su código.';$('ins').hidden=false}
-if(navigator.serviceWorker)navigator.serviceWorker.register('sw.js').catch(function(){});
+var VER='39';$('ver').textContent='Versión '+VER;
+/* Cuando llega una versión nueva, la pantalla se renueva sola; si el líder está escribiendo o enviando, espera a la próxima apertura. Lo escrito queda guardado. */
+if(navigator.serviceWorker){var habia=!!navigator.serviceWorker.controller;navigator.serviceWorker.addEventListener('controllerchange',function(){if(habia&&!ab&&!ev&&$('pn').hidden){habia=false;location.reload()}});
+  navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(function(r){document.addEventListener('visibilitychange',function(){if(!document.hidden)r.update().catch(function(){})})}).catch(function(){})}
 if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(function(){});
 
 CO=lee('rdc-cola',[]);if(TK){RX=lee('rdc-x',null);if(RX)muestra()}
-if(TK&&CO.some(function(c){return !c.err}))sale();else pide();
+if(TK&&hay()){espejo();sale()}else{if(TK)recoge();pide()}
 })();
 </script></body></html>
