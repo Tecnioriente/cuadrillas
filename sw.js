@@ -1,5 +1,5 @@
 /* Versión de la app. Al publicar un cambio se sube este número: así todos los celulares la renuevan. */
-const VERSION = '39';
+const VERSION = '40';
 const CAJA = 'cuadrillas-' + VERSION;
 const ARCHIVOS = ['./', 'index.html', 'config.js', 'manifest.webmanifest', 'icono-192.png', 'icono-512.png', 'icono-180.png', 'icono-borde.png'];
 self.addEventListener('install', e => e.waitUntil(caches.open(CAJA).then(c => c.addAll(ARCHIVOS.map(a => new Request(a, { cache: 'reload' })))).then(() => self.skipWaiting())));
@@ -46,9 +46,23 @@ async function uno() {
     const h = k.get('hecho');
     h.onsuccess = () => { const x = h.result || { res: {} }; x.res[c.uid] = r.error ? { err: r.error } : { ok: 1 }; if (!r.error) x.r = r; k.put(x, 'hecho'); };
   });
+  const q = await base(k => k.get('cola')), ven = (await ventanas()).some(w => w.visibilityState === 'visible');
+  if (r.error) { if (!ven) await avisa('El libro no recibió un reporte', 'Toque aquí para ver por qué.', 'pendiente', true); }
+  else if (!q.cola.length) {
+    (await self.registration.getNotifications({ tag: 'pendiente' })).forEach(z => z.close());
+    if (self.navigator.clearAppBadge) self.navigator.clearAppBadge().catch(() => {});
+    if (!ven) await avisa('Reporte enviado', 'El libro ya lo recibió. No tiene que hacer nada más.', 'enviado', false);
+  }
   (await self.clients.matchAll({ includeUncontrolled: true })).forEach(w => w.postMessage('hecho'));
   return true;
 }
+const ventanas = () => self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(l => l.filter(w => w.url.split('?')[0].replace(/index\.html$/, '') === self.registration.scope));
+/* Avisos del teléfono (solo si el líder los activó). */
+function avisa(t, b, tag, suena) { return self.registration.showNotification(t, { body: b, tag: tag, renotify: suena, icon: 'icono-192.png', lang: 'es' }).catch(() => {}); }
+self.addEventListener('notificationclick', e => {
+  e.notification.close();
+  e.waitUntil(ventanas().then(l => l.length ? l[0].focus() : self.clients.openWindow('./')));
+});
 async function envia() {
   const t0 = Date.now();
   for (let mal = 0; ;) {
@@ -56,7 +70,7 @@ async function envia() {
       if (!await self.navigator.locks.request('rdc-envio', uno)) return;
       mal = 0;
     } catch (e) {
-      if (++mal > 4 || Date.now() - t0 > 100000) throw e;   // el celular lo vuelve a llamar después
+      if (++mal > 4 || Date.now() - t0 > 100000) { await avisa('Tiene un reporte sin enviar', 'Toque aquí para enviarlo.', 'pendiente', true); throw e; }   // el celular lo vuelve a llamar después
       await espera(4000 * mal);
     }
   }
