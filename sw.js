@@ -1,5 +1,5 @@
 /* Versión de la app. Al publicar un cambio se sube este número: así todos los celulares la renuevan. */
-const VERSION = '43';
+const VERSION = '44';
 const CAJA = 'cuadrillas-' + VERSION;
 const ARCHIVOS = ['./', 'index.html', 'config.js', 'manifest.webmanifest', 'icono-192.png', 'icono-512.png', 'icono-180.png', 'icono-borde.png'];
 self.addEventListener('install', e => e.waitUntil(caches.open(CAJA).then(c => c.addAll(ARCHIVOS.map(a => new Request(a, { cache: 'reload' })))).then(() => self.skipWaiting())));
@@ -73,22 +73,28 @@ async function traeIcono() {
   return icono = 'data:image/png;base64,' + btoa(t);
 }
 const faltan = async () => { const p = await base(k => k.get('cola')); return p && p.tok && p.cola ? p.cola.length : 0; };
-async function quita(tag) { (await self.registration.getNotifications({ tag })).forEach(z => z.close()); }
+/* Los avisos de pendiente se llaman «pendiente-1», «pendiente-2»...: al borrar uno, Chrome elimina después los datos de ese nombre;
+ * si el nuevo se llamara igual, quedaría sin datos y ya no respondería al tocarlo ni al borrarlo. */
+const esPend = z => z.tag.indexOf('pendiente') === 0;
+async function quita(tag, menos) { (await self.registration.getNotifications()).forEach(z => { if ((tag === 'pendiente' ? esPend(z) : z.tag === tag) && z.tag !== menos) z.close(); }); }
+let nPend = 0;
+const nuevoPend = () => 'pendiente-' + Date.now() + '-' + (++nPend);
 async function avisa(t, b, tag, suena) {
   try { await self.registration.showNotification(t, { body: b, tag: tag, renotify: suena, silent: !suena, icon: await traeIcono(), lang: 'es' }); } catch (e) { /* sin permiso */ }
+  if (tag.indexOf('pendiente') === 0) await quita('pendiente', tag);   // nunca dos a la vez
 }
 async function avisaPendiente(suena) {
   const n = await faltan();
   if (!n) return;
-  await avisa(n === 1 ? 'Tiene 1 reporte sin enviar' : 'Tiene ' + n + ' reportes sin enviar', 'Cuando tenga señal, toque aquí para enviarlo.', 'pendiente', suena);
+  await avisa(n === 1 ? 'Tiene 1 reporte sin enviar' : 'Tiene ' + n + ' reportes sin enviar', 'Cuando tenga señal, toque aquí para enviarlo.', nuevoPend(), suena);
   if (!await faltan()) await quita('pendiente');   // se envió mientras salía el aviso
 }
 /* Si el líder borra el aviso y todavía hay un reporte sin enviar, vuelve a salir, sin sonido. Se pone de inmediato, con lo mismo que
  * tenía, y después se comprueba: Android duerme al navegador apenas se borra el aviso y no da tiempo de consultar primero. */
 self.addEventListener('notificationclose', e => {
   const n = e.notification;
-  if (n.tag !== 'pendiente') return;
-  e.waitUntil(self.registration.showNotification('Falta enviar su reporte', { body: 'No se ha enviado. Cuando tenga señal, toque aquí.', tag: 'pendiente', silent: true, icon: n.icon, lang: 'es' })
+  if (!esPend(n)) return;
+  e.waitUntil(self.registration.showNotification('Falta enviar su reporte', { body: 'No se ha enviado. Cuando tenga señal, toque aquí.', tag: nuevoPend(), silent: true, icon: n.icon, lang: 'es' })
     .then(faltan).then(k => k ? 0 : quita('pendiente')).catch(() => {}));
 });
 /* Uno a la vez con la app. Si la app quedó congelada por detrás con el turno, a los 10 segundos se envía igual: repetir no duplica. */
@@ -100,7 +106,7 @@ function turno() {
 const avisaEnviado = () => avisa('Reporte enviado', 'El libro ya lo recibió. No tiene que hacer nada más.', 'enviado', true);
 /* Al tocar el pendiente se envía de una vez, sin abrir la app. El aviso no se quita hasta que el reporte salga. */
 async function toca() {
-  await avisa('Enviando el reporte…', 'Espere un momento.', 'pendiente', false);
+  await avisa('Enviando el reporte…', 'Espere un momento.', nuevoPend(), false);
   let r = 'nada', fin = 'nada';
   try {
     while ((r = await turno()) === 'bien' || r === 'mal') fin = r;
@@ -108,10 +114,10 @@ async function toca() {
   if (r === 'codigo') return;
   const n = await faltan();
   if (!n) { await quita('pendiente'); if (fin !== 'mal') await avisaEnviado(); return; }
-  await avisa(n === 1 ? 'Tiene 1 reporte sin enviar' : 'Tiene ' + n + ' reportes sin enviar', 'Todavía no hay buena señal. Cuando vuelva, toque aquí otra vez.', 'pendiente', false);
+  await avisa(n === 1 ? 'Tiene 1 reporte sin enviar' : 'Tiene ' + n + ' reportes sin enviar', 'Todavía no hay buena señal. Cuando vuelva, toque aquí otra vez.', nuevoPend(), false);
 }
 self.addEventListener('notificationclick', e => {
-  if (e.notification.tag === 'pendiente') { e.waitUntil(toca()); return; }
+  if (esPend(e.notification)) { e.waitUntil(toca()); return; }
   e.notification.close();
   e.waitUntil(ventanas().then(l => l.length ? l[0].focus() : self.clients.openWindow('./')));
 });
