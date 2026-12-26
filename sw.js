@@ -1,11 +1,64 @@
-/* Guarda la pantalla en el celular para que abra sin señal. Cada vez que hay red se actualiza y el cambio se ve en la siguiente apertura. */
-const CAJA = 'cuadrillas';
+/* Versión de la app. Al publicar un cambio se sube este número: así todos los celulares la renuevan. */
+const VERSION = '39';
+const CAJA = 'cuadrillas-' + VERSION;
 const ARCHIVOS = ['./', 'index.html', 'config.js', 'manifest.webmanifest', 'icono-192.png', 'icono-512.png', 'icono-180.png', 'icono-borde.png'];
 self.addEventListener('install', e => e.waitUntil(caches.open(CAJA).then(c => c.addAll(ARCHIVOS.map(a => new Request(a, { cache: 'reload' })))).then(() => self.skipWaiting())));
-self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
+self.addEventListener('activate', e => e.waitUntil(caches.keys().then(l => Promise.all(l.filter(n => n.indexOf('cuadrillas') === 0 && n !== CAJA).map(n => caches.delete(n)))).then(() => self.clients.claim())));
+/* La pantalla abre siempre desde el celular, con o sin señal. */
 self.addEventListener('fetch', e => {
   if (e.request.method !== 'GET' || new URL(e.request.url).origin !== location.origin) return;
-  const red = fetch(e.request, { cache: 'no-cache' }).then(r => { if (r.ok) { const k = r.clone(); caches.open(CAJA).then(c => c.put(e.request, k)); } return r; });
-  e.respondWith(caches.match(e.request, { ignoreSearch: true }).then(r => r || red));
-  e.waitUntil(red.catch(() => {}));
+  // config.js trae la dirección del libro: se renueva en cada apertura con señal
+  if (/\/config\.js$/.test(new URL(e.request.url).pathname)) e.waitUntil(fetch('config.js', { cache: 'no-cache' }).then(r => r.ok ? caches.open(CAJA).then(c => c.put('config.js', r)) : 0).catch(() => {}));
+  e.respondWith(caches.open(CAJA).then(c => c.match(e.request, { ignoreSearch: true })).then(r => r || fetch(e.request)));
 });
+
+/* ---- Envío con la app cerrada (Android). El celular llama a «sync» cuando vuelve la señal; si falla, lo repite más tarde. ---- */
+function base(f) {
+  return new Promise((ok, no) => {
+    const r = indexedDB.open('rdc', 1);
+    r.onupgradeneeded = () => r.result.createObjectStore('k');
+    r.onerror = no;
+    r.onsuccess = () => {
+      const d = r.result, t = d.transaction('k', 'readwrite'), v = f(t.objectStore('k'));
+      t.oncomplete = () => { d.close(); ok(v && v.result); };
+      t.onerror = t.onabort = () => { d.close(); no(t.error); };
+    };
+  });
+}
+function conTiempo(u, o, ms) {
+  const c = new AbortController(), t = setTimeout(() => c.abort(), ms);
+  o.signal = c.signal;
+  return fetch(u, o).then(r => r.text()).finally(() => clearTimeout(t));
+}
+const espera = ms => new Promise(r => setTimeout(r, ms));
+/* Envía el primero de la cola. Devuelve true si queda algo por enviar. */
+async function uno() {
+  const p = await base(k => k.get('cola'));
+  if (!p || !p.tok || !p.cola || !p.cola.length) return false;
+  const c = p.cola[0];
+  await conTiempo('config.js?p=' + Date.now(), { method: 'HEAD', cache: 'no-store' }, 7000);
+  const r = JSON.parse(await conTiempo(p.url, { method: 'POST', body: JSON.stringify({ f: 'enviar', e: { tok: p.tok, dia: c.dia, uid: c.uid, acts: c.acts, otro: c.otro, datos: c.datos } }) }, 45000));
+  if (r.pin) return false;                       // código cambiado: lo resuelve el líder al abrir la app
+  if (r.reintentar) throw new Error('ocupado');
+  await base(k => {
+    const g = k.get('cola');
+    g.onsuccess = () => { const q = g.result; if (q) { q.cola = q.cola.filter(z => z.uid !== c.uid); k.put(q, 'cola'); } };
+    const h = k.get('hecho');
+    h.onsuccess = () => { const x = h.result || { res: {} }; x.res[c.uid] = r.error ? { err: r.error } : { ok: 1 }; if (!r.error) x.r = r; k.put(x, 'hecho'); };
+  });
+  (await self.clients.matchAll({ includeUncontrolled: true })).forEach(w => w.postMessage('hecho'));
+  return true;
+}
+async function envia() {
+  const t0 = Date.now();
+  for (let mal = 0; ;) {
+    try {
+      if (!await self.navigator.locks.request('rdc-envio', uno)) return;
+      mal = 0;
+    } catch (e) {
+      if (++mal > 4 || Date.now() - t0 > 100000) throw e;   // el celular lo vuelve a llamar después
+      await espera(4000 * mal);
+    }
+  }
+}
+self.addEventListener('sync', e => { if (e.tag === 'enviar') e.waitUntil(envia()); });
