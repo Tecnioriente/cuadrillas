@@ -1,5 +1,5 @@
 /* Versión de la app. Al publicar un cambio se sube este número: así todos los celulares la renuevan. */
-const VERSION = '49';
+const VERSION = '50';
 const CAJA = 'cuadrillas-' + VERSION;
 const ARCHIVOS = ['./', 'index.html', 'config.js', 'manifest.webmanifest', 'icono-192.png', 'icono-512.png', 'icono-180.png', 'icono-borde.png'];
 self.addEventListener('install', e => e.waitUntil(caches.open(CAJA).then(c => c.addAll(ARCHIVOS.map(a => new Request(a, { cache: 'reload' })))).then(() => self.skipWaiting())));
