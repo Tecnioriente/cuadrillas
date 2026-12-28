@@ -37,9 +37,9 @@ input,select,textarea{width:100%;min-height:52px;border:1px solid #9fb0bd;border
 <p id="red" role="status" hidden></p><div id="ins" hidden><p id="it"></p><button class="b2" id="ib" hidden>Instalar en este celular</button></div>
 <div id="avi" hidden><p>Active los avisos: si un reporte queda sin enviar, el celular se lo recuerda.</p><button class="b2" id="ab">Activar avisos</button></div>
 <form id="pn" class="pn" hidden><label class="q" for="pin">Escriba su código</label><input id="pin" type="tel" inputmode="numeric" maxlength="11" autocomplete="off"><p class="ay">Son 8 números y se pide una sola vez en este celular. Si no lo tiene, pídaselo al planner.</p><p class="er" id="ep" role="alert"></p><button class="p az" id="bp" style="margin-top:18px">Entrar</button><p class="ay" id="cx" role="status" style="text-align:center;margin-top:14px"></p></form>
-<main id="m" hidden><div id="er2"></div><p class="av" id="av" role="status" hidden></p><div id="acts"></div>
+<main id="m" hidden><div id="er2"></div><p class="av" id="av" role="status" hidden></p><div id="dd"></div><div id="acts"></div>
 <details id="des"><summary id="ds"></summary><div id="acts2"></div></details>
-<h2>Datos del día</h2><div id="dd"></div><p style="padding:22px 20px 0"><button class="b3" style="color:var(--mut)" id="sal">¿No es su cuadrilla? Entrar con otro código</button><p id="ver" style="text-align:center;font-size:14px;color:var(--mut,#5b6b78);margin:14px 0 0"></p></p></main>
+<div id="ot0" style="margin-top:28px;border-top:1px solid var(--line)"></div><p style="padding:22px 20px 0"><button class="b3" style="color:var(--mut)" id="sal">¿No es su cuadrilla? Entrar con otro código</button><p id="ver" style="text-align:center;font-size:14px;color:var(--mut,#5b6b78);margin:14px 0 0"></p></p></main>
 <div id="env" hidden><button class="p" id="enviar">Enviar reporte</button><p id="ml" role="status"></p></div>
 <div class="v" id="v" role="dialog" aria-modal="true" hidden></div>
 <datalist id="cargos"><option>Obrero</option><option>Ayudante</option><option>Tubero</option><option>Soldador</option><option>Electricista</option><option>Instrumentista</option><option>Pintor</option><option>Operador</option><option>Conductor</option><option>Supervisor</option><option>HSE</option></datalist>
@@ -138,7 +138,8 @@ function fila(a){var r=a.rep,d=D[a.id],n=esc(String(a.v).replace('.',','))+' %',
   return '<button class="f" data-a="'+esc(a.id)+'"><span><b>'+esc(corto(a))+'</b><small class="'+c+'">'+s+'</small></span><span class="n '+k+'">'+n+'</span></button>'}
 function lista(A){var u=null;return A.map(function(a){var g=[X.varias?a.g:'',fase(a)].filter(Boolean).join(' · '),h=g!==u&&g?'<p class="g">'+esc(g)+'</p>':'';u=g;return h+fila(a)}).join('')}
 /* Vista por semanas: entra en la actual; «Cambiar de semana» muestra la lista y al tocar una se abren sus actividades. */
-var SEM='',ELIGE=false;
+var SEM='',ELIGE=false,DIA=false;
+$('dd').addEventListener('click',function(e){if(e.target.closest('[data-s]')){DIA=true;pinta()}});
 function pintaSemana(dv,corr){var L=lunes(X.dia),dom=mas(L,6),lim=mas(L,28),R=X.acts.filter(function(a){return dv.indexOf(a)<0}),
     ahora=function(a){return !(a.des&&a.i>dom&&!tiene(a)&&!a.rep)},cu=function(n){return n+(n===1?' actividad':' actividades')},
     de=function(k){return k===L?R.filter(ahora):k==='z'?R.filter(function(a){return !ahora(a)&&a.i>mas(lim,6)}):R.filter(function(a){return a.i&&a.z&&a.i<=mas(k,6)&&a.z>=k})},S=[L];
@@ -167,10 +168,15 @@ function pinta(){if(!X)return;var g={};X.acts.forEach(function(a){g[a.g]=1});X.v
   else{$('acts').innerHTML=corr+'<h2>Actividades de hoy</h2>'+(A.length?'<p style="padding:0 20px;color:var(--mut)">'+(ya?ya+' de '+A.length+' reportadas.':'Toque las que trabajaron hoy.')+'</p>'+lista(A):'<p style="padding:8px 20px">No tiene actividades para hoy.</p>');
       $('des').hidden=!B.length;$('ds').textContent='Ver las programadas para después ('+B.length+')';$('acts2').innerHTML=lista(B);}
   var r=resuDia(),d=D._dia,o=D._otro||'',e=X.otros.length,fd=X.otros.filter(function(z){return z.est==='Devuelto'}).length,f=function(k,t,s,c){return '<button class="f" data-v="'+k+'"><span><b>'+t+'</b><small class="'+(c||'')+'">'+esc(s)+'</small></span><span class="n"></span></button>'};
-  $('dd').innerHTML=f('pe','Personal',X.fijo?r.p+' · aprobado':r.n?(r.mal||r.p):'Falta escribir quiénes trabajaron',X.fijo?'ok':r.mal?'fa':'')+f('cl','Permiso, clima y equipos','Permiso '+(d.hp||'sin hora')+' · '+d.ti.toLowerCase()+(d.eq.length?' · '+d.eq.length+(d.eq.length===1?' equipo':' equipos'):''),d.hp?'':'fa')+f('ot','Otros trabajos',o.trim()?'Listo para enviar':fd?'Hay uno devuelto':e?e+(e===1?' enviado':' enviados'):'Lo que no está en la lista',o.trim()?'ok':fd?'fa':'');boton()}
+  /* Los datos del día van arriba. Vienen con los de la última vez, por eso se piden confirmar; ya listos, se recogen en un renglón. */
+  var env=X.fijo||X.acts.some(function(a){return a.rep}),vi=D._vio||{},cl='Permiso '+(d.hp||'sin hora')+' · '+d.ti.toLowerCase()+(d.eq.length?' · '+d.eq.length+(d.eq.length===1?' equipo':' equipos'):''),
+    pOk=X.fijo||(!r.mal&&(vi.pe||env)),cOk=X.fijo||(d.hp&&(vi.cl||env)),listo=pOk&&cOk;
+  $('dd').innerHTML=listo&&!DIA?'<button class="f" data-s="d"><span><b>Datos del día</b><small class="ok">'+esc(r.p+(X.fijo?' (aprobado)':'')+' · '+cl)+'</small></span><span class="n"></span></button>'
+    :'<h2>Datos del día</h2>'+f('pe','Personal',X.fijo?r.p+' · aprobado':r.mal?(r.n?r.mal:'Falta escribir quiénes trabajaron'):pOk?r.p:'Confirme: '+r.p+' de la última vez',pOk?'ok':'fa')+f('cl','Permiso, clima y equipos',!d.hp&&!X.fijo?'Falta la hora del permiso':cOk?cl:'Confirme: '+cl,cOk?'ok':'fa');
+  $('ot0').innerHTML=f('ot','Otros trabajos',o.trim()?'Listo para enviar':fd?'Hay uno devuelto':e?e+(e===1?' enviado':' enviados'):'Lo que hicieron y no está en la lista',o.trim()?'ok':fd?'fa':'');boton()}
 
 /* ---- Pantallas que se abren encima ---- */
-function abre(k,msj){if(!ab){sy=window.scrollY;if(!hs){hs=true;history.pushState({v:1},'')}}ab=k;$('v').hidden=false;document.body.style.overflow='hidden';dibuja();$('v').scrollTop=0;if(msj&&$('er'))$('er').textContent=msj;var b=$('v').querySelector('.at');if(b)b.focus({preventScroll:true})}
+function abre(k,msj){if(!ab){sy=window.scrollY;if(!hs){hs=true;history.pushState({v:1},'')}}ab=k;if(k==='pe'||k==='cl'){D._vio=D._vio||{};D._vio[k]=1;guarda();DIA=false}$('v').hidden=false;document.body.style.overflow='hidden';dibuja();$('v').scrollTop=0;if(msj&&$('er'))$('er').textContent=msj;var b=$('v').querySelector('.at');if(b)b.focus({preventScroll:true})}
 function cierra(){ab=null;$('v').hidden=true;$('v').innerHTML='';document.body.style.overflow='';guarda();muestra();window.scrollTo(0,sy)}
 window.addEventListener('popstate',function(){hs=false;if(ab)cierra()});var hs=false;
 function marco(t,s,c,b){$('v').innerHTML='<div><button class="at" data-x="cerrar">‹ Volver</button><h1>'+t+'</h1>'+(s?'<p class="s">'+s+'</p>':'')+c+'</div><footer><p class="er" id="er" role="alert" style="margin:0 0 8px"></p><button class="p az" data-x="'+(b?'ok':'cerrar')+'">'+(b||'Volver')+'</button></footer>'}
@@ -220,6 +226,7 @@ function boton(){var n=listas().length+((D._otro||'').trim()?1:0);$('enviar').di
 $('enviar').onclick=function(){var L=listas(),x=D._dia,i;$('av').hidden=true;$('ml').textContent='';
   for(i=0;i<L.length;i++)if(malo(L[i]))return abre(L[i].id,malo(L[i]));
   if(malPe())return abre('pe',malPe());
+  if(!X.fijo&&!(D._vio||{}).pe&&!X.acts.some(function(a){return a.rep}))return abre('pe','Confirme quiénes trabajaron hoy, toque Listo y vuelva a enviar.');
   if(!x.hp&&!X.fijo)return abre('cl','Falta la hora de apertura del permiso.');
   rl2=0;mal=0;CO.push({dia:X.dia,uid:Date.now().toString(36)+Math.random().toString(36).slice(2,10),acts:L.map(function(a){var d=dr(a.id);return{id:a.id,p:+d.p,t:d.t.trim(),n:d.n}}),otro:(D._otro||'').trim(),datos:JSON.parse(JSON.stringify(x))});
   L.forEach(function(a){delete D[a.id];delete ed[a.id]});D._otro='';guardaCola();guarda();muestra();window.scrollTo(0,0);sale(true)};
@@ -245,7 +252,7 @@ var pi=null,ya=window.matchMedia('(display-mode: standalone)').matches||navigato
 window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();pi=e;$('it').textContent='Instálela para abrirla con su ícono, aun sin señal.';$('ib').hidden=false;$('ins').hidden=false});
 $('ib').onclick=function(){if(pi){pi.prompt();pi=null;$('ins').hidden=true}};window.addEventListener('appinstalled',function(){$('ins').hidden=true});
 if(!ya&&/iPhone|iPad/.test(navigator.userAgent)){$('it').innerHTML='<b>Instálela primero:</b> toque Compartir y luego «Agregar a pantalla de inicio». Después ábrala desde el ícono y escriba ahí su código.';$('ins').hidden=false}
-var VER='47';$('ver').textContent='Versión '+VER;
+var VER='48';$('ver').textContent='Versión '+VER;
 $('ver').onclick=function(){base(function(k){return k.get('registro')}).then(function(l){var d=$('reg');if(!d){d=document.createElement('pre');d.id='reg';d.style.cssText='white-space:pre-wrap;font-size:13px;line-height:1.5;margin:10px 20px 0;user-select:text';$('ver').after(d)}
   d.textContent='Registro de avisos (lo último va arriba)\nPermiso: '+(window.Notification?Notification.permission:'no hay')+' · Envío automático: '+(SOLO?'sí':'no')+' · Pendientes: '+pend()+'\n\n'+((l||[]).slice().reverse().map(function(z){return new Date(z[0]).toLocaleTimeString('es-CO')+'  '+z[1]}).join('\n')||'Vacío.')}).catch(function(){})};
 document.addEventListener('visibilitychange',function(){if(pend())anota(document.hidden?'Salió de la app':'Volvió a la app')});
