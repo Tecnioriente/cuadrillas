@@ -14,6 +14,7 @@ h2{font-size:20px;padding:26px 20px 2px}.sm{padding:20px 20px 16px;border-bottom
 .f:active{background:var(--soft)}.f>span:first-child{flex:1}.f b{display:block;font-weight:600;line-height:1.3}.f small{display:block;color:var(--mut);font-size:15px;margin-top:2px}
 .f .n{font-size:20px;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}.f .n:after{content:"\203A";color:var(--mut);font-weight:400;margin-left:10px}
 .f small.ok,.n.ok{color:var(--ok);font-weight:700}.f small.fa,.n.fa{color:var(--or);font-weight:700}
+h2.bd{background:var(--soft);color:var(--blue);font-size:17px;line-height:1.3;padding:13px 20px;border-top:1px solid var(--line);border-bottom:1px solid var(--line);margin-top:20px}#dd h2.bd{margin-top:0;border-top:0}.f.co{min-height:54px;padding:8px 20px}.f .es{font-size:15px;font-weight:700;color:var(--or);white-space:nowrap}.f .es.ok{color:var(--ok)}.f .es.op{color:var(--mut);font-weight:400}.f .es:after{content:"\203A";color:var(--mut);font-weight:400;font-size:20px;margin-left:10px}
 summary{padding:18px 20px;font-weight:600;color:var(--blue);cursor:pointer}
 #env,.v footer{position:sticky;bottom:0;background:#fff;border-top:1px solid var(--line);padding:12px 20px 14px}
 .p{width:100%;min-height:56px;border:0;border-radius:8px;font-size:19px;font-weight:700;color:#fff;background:var(--or)}.p:disabled{background:#e3e8ec;color:#51626f;cursor:default}.p.az{background:var(--blue)}
@@ -138,8 +139,7 @@ function fila(a){var r=a.rep,d=D[a.id],n=esc(String(a.v).replace('.',','))+' %',
   return '<button class="f" data-a="'+esc(a.id)+'"><span><b>'+esc(corto(a))+'</b><small class="'+c+'">'+s+'</small></span><span class="n '+k+'">'+n+'</span></button>'}
 function lista(A){var u=null;return A.map(function(a){var g=[X.varias?a.g:'',fase(a)].filter(Boolean).join(' · '),h=g!==u&&g?'<p class="g">'+esc(g)+'</p>':'';u=g;return h+fila(a)}).join('')}
 /* Vista por semanas: entra en la actual; «Cambiar de semana» muestra la lista y al tocar una se abren sus actividades. */
-var SEM='',ELIGE=false,DIA=false;
-$('dd').addEventListener('click',function(e){if(e.target.closest('[data-s]')){DIA=true;pinta()}});
+var SEM='',ELIGE=false;
 function pintaSemana(dv,corr){var L=lunes(X.dia),dom=mas(L,6),lim=mas(L,28),R=X.acts.filter(function(a){return dv.indexOf(a)<0}),
     ahora=function(a){return !(a.des&&a.i>dom&&!tiene(a)&&!a.rep)},cu=function(n){return n+(n===1?' actividad':' actividades')},
     de=function(k){return k===L?R.filter(ahora):k==='z'?R.filter(function(a){return !ahora(a)&&a.i>mas(lim,6)}):R.filter(function(a){return a.i&&a.z&&a.i<=mas(k,6)&&a.z>=k})},S=[L];
@@ -154,8 +154,8 @@ function pintaSemana(dv,corr){var L=lunes(X.dia),dom=mas(L,6),lim=mas(L,28),R=X.
       (S.length>1?'<button class="b2" data-s="?" style="margin-top:12px">Cambiar de semana</button>':'')+(es?'':'<button class="b3" data-s="'+L+'" style="margin-top:4px;color:var(--blue)">Volver a esta semana</button>')+'</div>'+
       (es?corr+(tarde.length?h2('Atrasadas',tarde.length,1)+lista(tarde):'')+(sem.length?(tarde.length||dv.length?h2('Para esta semana',sem.length):'')+lista(sem):n?'':'<p style="padding:14px 20px">No tiene actividades para esta semana.</p>')
         :'<p class="nt">Si adelantó alguna, tóquela. El reporte queda con la fecha de hoy, '+fc(X.dia)+'.</p>'+lista(sem))}
-  $('acts').innerHTML=h}
-$('acts').addEventListener('click',function(e){var b=e.target.closest('[data-s]');if(!b)return;var k=b.getAttribute('data-s');ELIGE=k==='?';if(!ELIGE)SEM=k;pinta();window.scrollTo(0,0)});
+  $('acts').innerHTML='<h2 class="bd">Actividades programadas</h2>'+h}
+$('acts').addEventListener('click',function(e){var b=e.target.closest('[data-s]');if(!b)return;var k=b.getAttribute('data-s');ELIGE=k==='?';if(!ELIGE)SEM=k;pinta();$('acts').scrollIntoView({block:'start'})});
 function resuDia(){var d=D._dia,n=d.pe.filter(function(x){return x.n.trim()}).length;return{n:n,p:n+(n===1?' persona':' personas'),mal:malPe()}}
 function malPe(){if(X.fijo)return '';var P=D._dia.pe.filter(function(x){return x.n.trim()});if(!P.length)return 'Falta escribir quiénes trabajaron hoy.';
   for(var i=0;i<P.length;i++){if(/[,;\/+&]/.test(P[i].n))return 'Escriba una persona por renglón: «'+P[i].n+'».';if(!P[i].c.trim())return 'Falta el cargo de '+P[i].n+'.';if(!(P[i].a&&P[i].b&&P[i].b>P[i].a))return 'Revise las horas de '+P[i].n+'.'}return ''}
@@ -165,18 +165,13 @@ function pinta(){if(!X)return;var g={};X.acts.forEach(function(a){g[a.g]=1});X.v
   X.sem=X.acts.length>0&&X.acts.every(function(a){return a.i!==undefined});
   var corr=dv.length?'<h2>Para corregir</h2>'+lista(dv):'';
   if(X.sem)pintaSemana(dv,corr);
-  else{$('acts').innerHTML=corr+'<h2>Actividades de hoy</h2>'+(A.length?'<p style="padding:0 20px;color:var(--mut)">'+(ya?ya+' de '+A.length+' reportadas.':'Toque las que trabajaron hoy.')+'</p>'+lista(A):'<p style="padding:8px 20px">No tiene actividades para hoy.</p>');
+  else{$('acts').innerHTML='<h2 class="bd">Actividades programadas</h2>'+corr+'<h2>Actividades de hoy</h2>'+(A.length?'<p style="padding:0 20px;color:var(--mut)">'+(ya?ya+' de '+A.length+' reportadas.':'Toque las que trabajaron hoy.')+'</p>'+lista(A):'<p style="padding:8px 20px">No tiene actividades para hoy.</p>');
       $('des').hidden=!B.length;$('ds').textContent='Ver las programadas para después ('+B.length+')';$('acts2').innerHTML=lista(B);}
   var r=resuDia(),d=D._dia,o=D._otro||'',e=X.otros.length,fd=X.otros.filter(function(z){return z.est==='Devuelto'}).length,f=function(k,t,s,c){return '<button class="f" data-v="'+k+'"><span><b>'+t+'</b><small class="'+(c||'')+'">'+esc(s)+'</small></span><span class="n"></span></button>'};
-  /* Los datos del día van arriba. Vienen con los de la última vez, por eso se piden confirmar; los renglones quedan siempre a la vista. */
-  var env=X.fijo||X.acts.some(function(a){return a.rep}),vi=D._vio||{},ne=d.eq.filter(function(x){return x.n.trim()}).length,tl=llueve(d),eqs=ne+(ne===1?' equipo':' equipos'),
-    clm=tl?'Lluvioso, '+dura(d):'Seco',mc=malCl(d),
-    pOk=X.fijo||(!r.mal&&(vi.pe||env)),hOk=X.fijo||(d.hp&&(vi.pm||vi.cl||env)),qOk=X.fijo||!ne||vi.eq||vi.cl||env;
-  $('dd').innerHTML='<h2>Datos del día</h2>'+f('pe','Personal de cuadrilla',X.fijo?r.p+' · aprobado':r.mal?(r.n?r.mal:'Falta escribir quiénes trabajaron'):pOk?r.p:'Revise si hoy '+(r.n===1?'es la misma persona':'son las mismas '+r.p),pOk?'ok':'fa')+
-     f('pm','Permiso de trabajo',!d.hp&&!X.fijo?'Falta la hora en que lo abrieron':(hOk?'Abierto a las ':'Revise la hora: ')+d.hp,hOk?'ok':'fa')+
-     f('ci','Clima',mc||clm+(vi.ci||tl||X.fijo||env?'':'. Toque si llovió'),mc?'fa':vi.ci||tl||X.fijo||env?'ok':'')+
-     f('eq','Equipos usados',ne?(qOk?eqs:'Revise si hoy usaron: '+eqs):vi.eq||X.fijo||env?'Ninguno':'Ninguno. Toque si usaron',ne?(qOk?'ok':'fa'):vi.eq||X.fijo||env?'ok':'')+
-     f('no','Notas',d.ob.trim()||d.pd.trim()?'Escritas':'Opcional: observaciones y pendientes',d.ob.trim()||d.pd.trim()?'ok':'');
+  /* La jornada va arriba, un renglón por tema: solo el nombre y su estado. Lo diligenciado se ve al entrar. */
+  var env=X.acts.some(function(a){return a.rep}),vi=D._vio||{},v2=env||vi.r||vi.cl,
+    g=function(k,t,ok,op){var e=X.fijo&&k!=='no'?'Aprobado':op?'Opcional':ok?'✓ Listo':'Pendiente';return '<button class="f co" data-v="'+k+'"><span><b>'+t+'</b></span><span class="es'+(op?' op':ok||X.fijo?' ok':'')+'">'+e+'</span></button>'},nt=d.ob.trim()||d.pd.trim();
+  $('dd').innerHTML='<h2 class="bd">Información de la jornada</h2>'+g('pe','Personal de cuadrilla',!r.mal&&(vi.pe||env))+g('pm','Permiso de trabajo',d.hp&&(vi.pm||v2))+g('ci','Clima',!malCl(d)&&(vi.ci||v2))+g('eq','Equipos usados',vi.eq||v2)+g('no','Observaciones y pendientes',nt,!nt);
   $('ot0').innerHTML=f('ot','Otros trabajos',o.trim()?'Listo para enviar':fd?'Hay uno devuelto':e?e+(e===1?' enviado':' enviados'):'Lo que hicieron y no está en la lista',o.trim()?'ok':fd?'fa':'');boton()}
 
 function llueve(d){return d.ti==='Lluvioso'}
@@ -240,7 +235,7 @@ function vCi(){if(X.fijo)return fijo('Clima');var d=D._dia;marco('Clima','¿Cóm
 function vEq(){if(X.fijo)return fijo('Equipos usados');var d=D._dia;marco('Equipos usados',d.eq.length?'Los que usó la cuadrilla hoy.':'Si hoy no usaron, toque Listo.',d.eq.map(function(x,k){
    if(x.n.trim()&&!AM['eq-'+k])return renglon('eq',k,x.n,'Cantidad '+(x.c||'1')+(x.a?' · '+x.a:'')+(x.b?' · '+x.b:''));
    AM['eq-'+k]=1;return '<div class="pe"><div class="h"><span>Equipo '+(k+1)+'</span><button class="b3" data-q="eq" data-k="'+k+'">Quitar</button></div>'+la('eq-n-'+k,'¿Qué equipo?',x.n,'maxlength="60" placeholder="Ejemplo: retroexcavadora"')+'<div class="dos">'+la('eq-c-'+k,'Cantidad',x.c,'inputmode="numeric" maxlength="4"')+la('eq-a-'+k,'Código, si tiene',x.a,'maxlength="20"')+'</div>'+la('eq-b-'+k,'Daño o novedad, si hubo',x.b,'maxlength="60"')+'</div>'}).join('')+(d.eq.length<5?'<button class="b2" data-mas="eq">Agregar equipo</button>':''),'Listo')}
-function vNo(){if(X.fijo)return fijo('Notas');var d=D._dia;marco('Notas','Solo si hay algo que contar.','<label class="la">Observaciones de hoy<textarea id="ob" maxlength="300" style="margin-top:4px">'+esc(d.ob)+'</textarea></label><label class="la">Pendientes para mañana<textarea id="pd" maxlength="300" style="margin-top:4px">'+esc(d.pd)+'</textarea></label>','Listo')}
+function vNo(){if(X.fijo)return fijo('Observaciones y pendientes');var d=D._dia;marco('Observaciones y pendientes','Solo si hay algo que contar.','<label class="la">Observaciones de hoy<textarea id="ob" maxlength="300" style="margin-top:4px">'+esc(d.ob)+'</textarea></label><label class="la">Pendientes para mañana<textarea id="pd" maxlength="300" style="margin-top:4px">'+esc(d.pd)+'</textarea></label>','Listo')}
 function num(v){return parseFloat(String(v||'0').replace(',','.'))||0}
 function vOt(){marco('Otros trabajos','Lo que hicieron hoy y no está en su lista.',X.otros.map(function(r){return '<p class="dv '+(r.est==='Aprobado'?'ok':'')+'"'+(r.est==='Por revisar'||r.est==='Guardado'?' style="background:var(--soft);color:var(--ink)"':'')+'><b>'+(r.est==='Devuelto'?'Devuelto: '+esc(r.m||'revise el dato')+'. Escríbalo de nuevo corregido.':r.est==='Aprobado'?'Aprobado':r.est==='Guardado'?'Guardado en el celular, falta enviarlo':'Enviado, falta que lo revisen')+'</b><br>'+esc(r.t)+'</p>'}).join('')+'<label class="q" for="otro">¿Qué más hicieron?</label><textarea id="otro" maxlength="400">'+esc(D._otro||'')+'</textarea>','Listo')}
 
@@ -280,6 +275,9 @@ $('enviar').onclick=function(){var L=listas(),x=D._dia,i;$('av').hidden=true;$('
   if(!X.fijo&&!(D._vio||{}).pe&&!X.acts.some(function(a){return a.rep}))return abre('pe','Revise quiénes trabajaron hoy, toque Listo y vuelva a enviar.');
   if(!x.hp&&!X.fijo)return abre('pm','Falta la hora en que abrieron el permiso.');
   if(!X.fijo&&malCl(x))return abre('ci',malCl(x));
+  var vv=D._vio=D._vio||{};
+  if(!X.fijo&&!vv.r&&!vv.cl&&!X.acts.some(function(a){return a.rep})&&!(vv.pm&&vv.ci&&vv.eq)){vv.r=1;guarda();pinta();var ne=x.eq.filter(function(z){return z.n.trim()}).map(function(z){return z.n.trim()});
+    $('ml').textContent='Revise: permiso a las '+x.hp+', clima '+(llueve(x)?'lluvioso ('+dura(x)+')':'seco')+', '+(ne.length?'equipos: '+ne.join(', '):'sin equipos')+'. Si está bien, toque Enviar otra vez.';return}
   rl2=0;mal=0;CO.push({dia:X.dia,uid:Date.now().toString(36)+Math.random().toString(36).slice(2,10),acts:L.map(function(a){var d=dr(a.id);return{id:a.id,p:+d.p,t:d.t.trim(),n:d.n}}),otro:(D._otro||'').trim(),datos:JSON.parse(JSON.stringify(x))});
   L.forEach(function(a){delete D[a.id];delete ed[a.id]});D._otro='';guardaCola();guarda();muestra();window.scrollTo(0,0);sale(true)};
 var rl=0,le=0;function hay(){return CO.some(function(c){return !c.err})}
@@ -304,7 +302,7 @@ var pi=null,ya=window.matchMedia('(display-mode: standalone)').matches||navigato
 window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();pi=e;$('it').textContent='Instálela para abrirla con su ícono, aun sin señal.';$('ib').hidden=false;$('ins').hidden=false});
 $('ib').onclick=function(){if(pi){pi.prompt();pi=null;$('ins').hidden=true}};window.addEventListener('appinstalled',function(){$('ins').hidden=true});
 if(!ya&&/iPhone|iPad/.test(navigator.userAgent)){$('it').innerHTML='<b>Instálela primero:</b> toque Compartir y luego «Agregar a pantalla de inicio». Después ábrala desde el ícono y escriba ahí su código.';$('ins').hidden=false}
-var VER='56';$('ver').textContent='Versión '+VER;
+var VER='57';$('ver').textContent='Versión '+VER;
 $('ver').onclick=function(){base(function(k){return k.get('registro')}).then(function(l){var d=$('reg');if(!d){d=document.createElement('pre');d.id='reg';d.style.cssText='white-space:pre-wrap;font-size:13px;line-height:1.5;margin:10px 20px 0;user-select:text';$('ver').after(d)}
   d.textContent='Registro de avisos (lo último va arriba)\nPermiso: '+(window.Notification?Notification.permission:'no hay')+' · Envío automático: '+(SOLO?'sí':'no')+' · Pendientes: '+pend()+'\n\n'+((l||[]).slice().reverse().map(function(z){return new Date(z[0]).toLocaleTimeString('es-CO')+'  '+z[1]}).join('\n')||'Vacío.')}).catch(function(){})};
 document.addEventListener('visibilitychange',function(){if(pend())anota(document.hidden?'Salió de la app':'Volvió a la app')});
