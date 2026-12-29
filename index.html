@@ -200,14 +200,19 @@ function cargo(x,k){var o=x.ot||(x.c&&CG.indexOf(x.c)<0);return '<label class="l
 /* Buscar en la lista de trabajadores que manda el libro. Queda en el celular, así que también sirve sin señal. */
 function liso(t){return String(t).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'')}
 function halla(t){var w=liso(t).split(/\s+/).filter(Boolean),ya={};D._dia.pe.forEach(function(x){if(x.n)ya[liso(x.n)]=1});
-  return X.tr.map(function(r,i){return{r:r,i:i}}).filter(function(o){var n=liso(o.r[0]);return !ya[n]&&(w.length?w.every(function(p){return n.indexOf(p)===0||n.indexOf(' '+p)>=0}):true)}).slice(0,40)}
-function salen(k,t){var l=halla(t);return l.map(function(o){return '<button class="tr" data-tr="'+k+'-'+o.i+'"><b>'+esc(o.r[0])+'</b><small>'+esc(o.r[1]||'Sin cargo')+(o.r[2]?' · de su cuadrilla':'')+'</small></button>'}).join('')+(l.length===40?'<p class="ay">Hay más. Escriba el nombre para encontrarlo.</p>':'')||(t.trim()?'<p class="ay">No aparece nadie con ese nombre.</p>':'')}
-function vPe(){if(X.fijo)return fijo('Personal');var d=D._dia,h=comun(),n=d.pe.filter(function(x){return x.n.trim()}).length;marco('Personal','Quiénes trabajaron hoy. Mañana salen los mismos.',
+  return X.tr.map(function(r,i){return{r:r,i:i}}).filter(function(o){var n=liso(o.r[0]);return !ya[n]&&w.every(function(p){return n.indexOf(p)===0||n.indexOf(' '+p)>=0})})}
+/* No muestra a nadie hasta que se escriben 2 letras, y máximo 5: la lista puede tener cientos. */
+function salen(t){t=t.trim();if(t.length<2)return '';var l=halla(t);
+  return l.slice(0,5).map(function(o){return '<button class="tr" data-tr="'+o.i+'"><b>'+esc(o.r[0])+'</b><small>'+esc(o.r[1]||'Sin cargo')+'</small></button>'}).join('')+(l.length>5?'<p class="ay">Hay '+(l.length-5)+' más. Escriba también el apellido.</p>':l.length?'':'<p class="ay">No aparece nadie con ese nombre.</p>')+'<button class="b3 az" data-mn="1">No está en la lista: escribirlo</button>'}
+function vacio(){for(var i=0;i<D._dia.pe.length;i++)if(!D._dia.pe[i].n.trim())return i;return -1}
+function hueco(){var P=D._dia.pe,i=vacio(),h=comun();if(i<0)i=P.push({n:'',c:'',a:h.a,b:h.b})-1;return i}
+function ponBusca(t){$('ag').textContent=t;$('bu').focus({preventScroll:true});$('bus').scrollIntoView({block:'start'})}
+function vPe(){if(X.fijo)return fijo('Personal');var d=D._dia,h=comun(),n=d.pe.filter(function(x){return x.n.trim()}).length,L=X.tr&&X.tr.length;marco('Personal','Quiénes trabajaron hoy. Mañana salen los mismos.',
   sec('Horario','Es el mismo para toda la cuadrilla.','<div class="dos">'+la('ha','Entrada',h.a,'type="time"')+la('hb','Salida',h.b,'type="time"')+'</div>')+
-  sec('Personas'+(n?' <span class="cu">'+n+'</span>':''),'',d.pe.map(function(x,k){var o=x.o=x.o||x.a!==h.a||x.b!==h.b?1:0;
+  sec('Personas'+(n?' <span class="cu">'+n+'</span>':''),'',(L?n<12?'<div id="bus">'+la('bu','Buscar trabajador','','type="search" maxlength="60" autocomplete="off" placeholder="Escriba el nombre o el apellido"')+'<div id="rs"></div><p class="ay" id="ag" role="status"></p></div>':'<p class="ay">El formato tiene espacio para 12 personas.</p>':'')+d.pe.map(function(x,k){if(L&&!x.n.trim()&&!AM['pe-'+k])return '';var o=x.o=x.o||x.a!==h.a||x.b!==h.b?1:0;
    if(x.n.trim()&&x.c.trim()&&x.b>x.a&&!AM['pe-'+k])return renglon('pe',k,x.n,x.c+(o?' · '+x.a+' a '+x.b:''));
-   AM['pe-'+k]=1;return '<div class="pe"><div class="h"><span>Persona '+(k+1)+'</span><button class="b3" data-q="pe" data-k="'+k+'">Quitar</button></div>'+(X.tr&&X.tr.length&&!x.n.trim()&&!x.mn?la('bu-'+k,'Toque un nombre de la lista, o escríbalo para buscarlo','','maxlength="60" autocomplete="off" placeholder="Ejemplo: Ana"')+'<div id="rs-'+k+'">'+salen(k,'')+'</div><button class="b3 az" data-mn="'+k+'">No está en la lista</button></div>':la('pe-n-'+k,'Nombre y apellido',x.n,'maxlength="60" autocomplete="off" placeholder="Ejemplo: Ana Ruiz"')+cargo(x,k)+(o?'<div class="dos">'+la('pe-a-'+k,'Entrada',x.a,'type="time"')+la('pe-b-'+k,'Salida',x.b,'type="time"')+'</div>':'<button class="b3 az" data-h="'+k+'">Trabajó otro horario</button>')+'</div>')}).join('')+
-   (d.pe.length<12?'<button class="b2" data-mas="pe">'+(X.tr&&X.tr.length?'Agregar de la lista de trabajadores ('+X.tr.length+')':'Agregar persona')+'</button>'+(X.tr&&X.tr.length?'':'<p class="ay" id="sl">'+(X.tr?'La lista de trabajadores del libro está vacía.':'El libro todavía no envía la lista de trabajadores. Avísele al planner.')+' Mientras tanto, escriba los nombres.</p>'):'<p class="ay">El formato tiene espacio para 12 personas.</p>')),'Listo')}
+   AM['pe-'+k]=1;return '<div class="pe"><div class="h"><span>Persona '+(k+1)+'</span><button class="b3" data-q="pe" data-k="'+k+'">Quitar</button></div>'+la('pe-n-'+k,'Nombre y apellido',x.n,'maxlength="60" autocomplete="off" placeholder="Ejemplo: Ana Ruiz"')+cargo(x,k)+(o?'<div class="dos">'+la('pe-a-'+k,'Entrada',x.a,'type="time"')+la('pe-b-'+k,'Salida',x.b,'type="time"')+'</div>':'<button class="b3 az" data-h="'+k+'">Trabajó otro horario</button>')+'</div>'}).join('')+
+   (L?'':d.pe.length<12?'<button class="b2" data-mas="pe">Agregar persona</button><p class="ay" id="sl">'+(X.tr?'La lista de trabajadores del libro está vacía.':'El libro todavía no envía la lista de trabajadores. Avísele al planner.')+' Mientras tanto, escriba los nombres.</p>':'<p class="ay">El formato tiene espacio para 12 personas.</p>')),'Listo')}
 function vCl(){if(X.fijo)return fijo('Permiso, clima y equipos');var d=D._dia,ll=d.ti==='Lluvioso'||num(d.ll)>0;marco('Permiso, clima y equipos','Llene los dos primeros. Lo demás, solo si aplica.',
   sec('Permiso de trabajo','',la('hp','¿A qué hora lo abrieron?',d.hp,'type="time"'))+
   sec('Clima','','<div class="ch" role="group" aria-label="Clima" style="margin-top:10px">'+['Seco','Lluvioso'].map(function(t){return '<button data-t="'+t+'" aria-pressed="'+(t===d.ti)+'">'+t+'</button>'}).join('')+'</div>'+(ll?la('ll','¿Cuántas horas llovió?',num(d.ll)>0?d.ll:'','inputmode="decimal" maxlength="4"'):''))+
@@ -221,7 +226,7 @@ function vOt(){marco('Otros trabajos','Lo que hicieron hoy y no está en su list
 $('v').addEventListener('input',function(e){var i=e.target.id,v=e.target.value,d=D._dia,p=i.split('-');$('er').textContent='';
   if(i==='p'){v=e.target.value=v.replace(/\D/g,'');dr(ab).p=v}else if(i==='t')dr(ab).t=v;else if(i==='otro')D._otro=v;
   else if(i==='ha'||i==='hb'){var k=i.charAt(1);d.pe.forEach(function(x){if(!x.o)x[k]=v})}
-  else if(p[0]==='bu'){$('rs-'+p[1]).innerHTML=salen(p[1],v);return}
+  else if(p[0]==='bu'){$('rs').innerHTML=salen(v);$('ag').textContent='';return}
   else if(p[0]==='sc'){var w=d.pe[p[1]],s1=$('v').scrollTop;if(v==='*'){w.c='';w.ot=1}else{w.c=v;w.ot=0}if(v==='*'||$('pe-c-'+p[1])){vPe();$('v').scrollTop=s1;$(v==='*'?'pe-c-'+p[1]:i).focus()}}
   else if(p.length===3)d[p[0]][p[2]][p[1]]=v;else if(i in d)d[i]=v;guarda()});
 $('v').addEventListener('click',function(e){var b=e.target.closest('button');if(!b)return;var q=b.dataset,d=D._dia,a=act(ab);$('er').textContent='';
@@ -229,16 +234,16 @@ $('v').addEventListener('click',function(e){var b=e.target.closest('button');if(
   else if(q.n){dr(ab).n=NOV[+q.n];marca(b);guarda()}
   else if(q.t){var s2=$('v').scrollTop;d.ti=q.t;if(q.t==='Seco')d.ll='0';guarda();vCl();$('v').scrollTop=s2;var y2=$('ll')||$('v').querySelector('[data-t="'+q.t+'"]');y2.focus()}
   else if(q.ed){var s3=$('v').scrollTop,e3=q.ed.split('-');AM[q.ed]=1;dibuja();$('v').scrollTop=s3;$(e3[0]+'-n-'+e3[1]).focus()}
-  else if(q.tr){var t5=q.tr.split('-'),x5=d.pe[+t5[0]],r5=X.tr[+t5[1]],s5=$('v').scrollTop;x5.n=r5[0];x5.c=r5[1];x5.ot=0;AM={};guarda();vPe();$('v').scrollTop=s5;var y5=$('v').querySelector('[data-mas=pe]');if(y5)y5.focus()}
-  else if(q.mn){var x6=d.pe[+q.mn],s6=$('v').scrollTop;x6.mn=1;x6.n=$('bu-'+q.mn).value.trim();AM['pe-'+q.mn]=1;guarda();vPe();$('v').scrollTop=s6;$('pe-n-'+q.mn).focus()}
+  else if(q.tr){var r5=X.tr[+q.tr],i5=hueco(),x5=d.pe[i5];x5.n=r5[0];x5.c=r5[1];x5.ot=0;AM={};if(!r5[1])AM['pe-'+i5]=1;guarda();vPe();if(!r5[1]){$('sc-'+i5).focus();$('sc-'+i5).scrollIntoView({block:'center'})}else if($('bu'))ponBusca('Agregado: '+r5[0]+' · '+r5[1])}
+  else if(q.mn){var i6=hueco();d.pe[i6].n=$('bu').value.trim();AM={};AM['pe-'+i6]=1;guarda();vPe();$('sc-'+i6).focus();$('pe-n-'+i6).scrollIntoView({block:'center'})}
   else if(q.h){var s4=$('v').scrollTop;d.pe[+q.h].o=1;guarda();vPe();$('v').scrollTop=s4;$('pe-a-'+q.h).focus()}
-  else if(q.mas){var h=comun();AM={};d[q.mas].push(q.mas==='pe'?{n:'',c:'',a:h.a,b:h.b}:{n:'',c:'1',a:'',b:''});AM[q.mas+'-'+(d[q.mas].length-1)]=1;guarda();dibuja();var y=$(q.mas+'-n-'+(d[q.mas].length-1))||$('bu-'+(d.pe.length-1));y.focus();y.scrollIntoView({block:'center'})}
+  else if(q.mas){var h=comun();AM={};d[q.mas].push(q.mas==='pe'?{n:'',c:'',a:h.a,b:h.b}:{n:'',c:'1',a:'',b:''});AM[q.mas+'-'+(d[q.mas].length-1)]=1;guarda();dibuja();var y=$(q.mas+'-n-'+(d[q.mas].length-1));y.focus();y.scrollIntoView({block:'center'})}
   else if(q.q){var s=$('v').scrollTop;AM={};d[q.q].splice(+q.k,1);if(q.q==='pe'&&!d.pe.length)d.pe.push({n:'',c:'',a:'07:00',b:'16:00'});guarda();dibuja();$('v').scrollTop=s}
   else if(q.x==='corregir'){if(a.rep.est==='Guardado'){if(ev){$('er').textContent='Se está enviando. Espere un momento.';return}CO.forEach(function(c){if(!c.err&&c.dia===X.dia)c.acts=c.acts.filter(function(z){return z.id!==ab})});CO=CO.filter(function(c){return c.err||c.acts.length||c.otro});guardaCola()}D[ab]={p:String(a.rep.p),t:a.rep.t,n:a.rep.n||NOV[0]};ed[ab]=1;guarda();dibuja()}
   else if(q.x==='quitar'){delete D[ab];delete ed[ab];cierra()}
   else if(q.x==='cerrar'){cierra()}
   else if(q.x==='ok'){var m='';
-    if(a){var w=dr(ab);if(w.p==='')w.p=String($('p').value);m=malo(a)}else if(ab==='pe')m=[].some.call($('v').querySelectorAll('[id^=bu-]'),function(z){return z.value.trim()})?'Toque el nombre en la lista. Si no aparece, toque «No está en la lista».':malPe();else if(ab==='cl')m=!d.hp?'Falta la hora en que abrieron el permiso.':d.ti==='Lluvioso'&&!(num(d.ll)>0)?'Escriba cuántas horas llovió.':num(d.ll)>24?'Revise las horas de lluvia.':d.eq.some(function(x){return !x.n.trim()})?'Escriba qué equipo usaron, o toque Quitar.':'';
+    if(a){var w=dr(ab);if(w.p==='')w.p=String($('p').value);m=malo(a)}else if(ab==='pe')m=$('bu')&&$('bu').value.trim()?'Toque el nombre que salió debajo del buscador, o borre lo que escribió.':malPe();else if(ab==='cl')m=!d.hp?'Falta la hora en que abrieron el permiso.':d.ti==='Lluvioso'&&!(num(d.ll)>0)?'Escriba cuántas horas llovió.':num(d.ll)>24?'Revise las horas de lluvia.':d.eq.some(function(x){return !x.n.trim()})?'Escriba qué equipo usaron, o toque Quitar.':'';
     if(m){$('er').textContent=m;var c=a&&!dr(ab).t.trim()&&/qué hicieron/.test(m)?$('t'):null;if(c)c.focus();return}cierra()}});
 function marca(b){b.parentNode.querySelectorAll('button').forEach(function(z){z.setAttribute('aria-pressed',z===b)})}
 $('sal').onclick=function(){if(CO.length){$('ml').textContent='Tiene reportes sin enviar en este celular. Envíelos antes de cambiar de código.';return}TK='';RX=null;try{localStorage.removeItem('rdc-t');localStorage.removeItem('rdc-x')}catch(e){}pidePin({})};
@@ -276,7 +281,7 @@ var pi=null,ya=window.matchMedia('(display-mode: standalone)').matches||navigato
 window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();pi=e;$('it').textContent='Instálela para abrirla con su ícono, aun sin señal.';$('ib').hidden=false;$('ins').hidden=false});
 $('ib').onclick=function(){if(pi){pi.prompt();pi=null;$('ins').hidden=true}};window.addEventListener('appinstalled',function(){$('ins').hidden=true});
 if(!ya&&/iPhone|iPad/.test(navigator.userAgent)){$('it').innerHTML='<b>Instálela primero:</b> toque Compartir y luego «Agregar a pantalla de inicio». Después ábrala desde el ícono y escriba ahí su código.';$('ins').hidden=false}
-var VER='51';$('ver').textContent='Versión '+VER;
+var VER='52';$('ver').textContent='Versión '+VER;
 $('ver').onclick=function(){base(function(k){return k.get('registro')}).then(function(l){var d=$('reg');if(!d){d=document.createElement('pre');d.id='reg';d.style.cssText='white-space:pre-wrap;font-size:13px;line-height:1.5;margin:10px 20px 0;user-select:text';$('ver').after(d)}
   d.textContent='Registro de avisos (lo último va arriba)\nPermiso: '+(window.Notification?Notification.permission:'no hay')+' · Envío automático: '+(SOLO?'sí':'no')+' · Pendientes: '+pend()+'\n\n'+((l||[]).slice().reverse().map(function(z){return new Date(z[0]).toLocaleTimeString('es-CO')+'  '+z[1]}).join('\n')||'Vacío.')}).catch(function(){})};
 document.addEventListener('visibilitychange',function(){if(pend())anota(document.hidden?'Salió de la app':'Volvió a la app')});
